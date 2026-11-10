@@ -19,7 +19,8 @@ const game = new Phaser.Game({
   parent: 'game',
   width: W * K,
   height: H * K,
-  pixelArt: true,
+  pixelArt: false, // 손그림 풍: 그림·글자를 부드럽게 줄이고 늘린다
+  antialias: true,
   roundPixels: false,
   backgroundColor: '#101010',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },

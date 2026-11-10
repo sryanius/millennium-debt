@@ -27,7 +27,7 @@ export function siteIcon(kind: string, size: number): number {
 /** art/units.png 프레임(12×16) — tools/pixel-samples.mjs 의 UNITS 순서 */
 /** art/units.png 프레임(96×120, 캔버스 픽셀 1:1 → 화면에선 1/3 배 = 설계 32×40). 순서는 tools/sprites-ai.mjs 의 UNITS 와 같다 */
 export const UNIT_W = 96, UNIT_H = 120;
-/** 전장 배경(art/battle/<키>.png, 1440×660 = 설계 480×220). 지형 글자(map.terrain) → 키. tools/battlefields-ai.mjs 의 TERRAIN_BG 와 같다 */
+/** 전장 배경(art/battle/<키>.jpg, 1440×810 = 화면 전체, tools/battlefields-paint.mjs). 전투가 시작될 때 그 한 장만 불러온다. 지형 글자(map.terrain) → 키 */
 export const BATTLE_BG = ['plain', 'farm', 'forest', 'hills', 'mountain', 'swamp', 'shore', 'river', 'desert', 'snow', 'rift', 'siege'] as const;
 export const TERRAIN_BG: Record<string, string> = { p: 'plain', R: 'farm', f: 'forest', h: 'hills', m: 'mountain', s: 'swamp', w: 'shore', W: 'shore', F: 'river', d: 'desert', n: 'snow', x: 'rift' };
 /**
@@ -43,8 +43,10 @@ export function battleBgKey(map: { width: number; height: number; terrain: strin
   if (best === 'p' && site.kind === 'castle' && (site.region === 'reg_r06' || site.region === 'reg_r01' || site.region === 'reg_r04')) return 'farm';
   return TERRAIN_BG[best] ?? 'plain';
 }
-/** 병사 그림을 설계 좌표에 놓을 때 배율(촘촘한 도트: 캔버스 픽셀 1:1) */
-export const UNIT_SCALE = 1 / 3;
+/** 병사 그림(art/units.webp, 몸 키 약 205px)을 전장 설계 좌표에 놓을 때 배율 → 화면에서 키 약 45(설계) = 135px */
+export const UNIT_SCALE = 0.22;
+/** 지도 위 부대 표시용 배율(키 약 27) */
+export const UNIT_SCALE_MAP = 0.13;
 export const UNIT_FRAME: Record<string, number> = {
   kael: 0, brok: 1, phoebe: 2, ella: 3, liesel: 4, durin: 5,
   sword: 6, heavy: 7, ironclad: 8, crossbow: 9, longbow: 10, mage: 11, merchant: 12, bard: 13, mason: 14, spear: 15, axe: 16, cavalry: 17, horsearcher: 18, slinger: 19, ranger: 20, healer: 21, dancer: 22, carpenter: 23, scribe: 24,
@@ -66,23 +68,25 @@ export function unitFrame(job: string, side: 'ally' | 'enemy', leaderId?: string
   return UNIT_FRAME.bandit;
 }
 
-export const FONT = 'Galmuri11';
-export const FONT_SMALL = 'Galmuri9';
+/** 부드러운 한글 글꼴(Pretendard). 없는 기호는 Galmuri 로 넘어간다 */
+export const FONT = 'Pretendard';
+export const FONT_SMALL = 'Pretendard';
+const FAMILY = 'Pretendard, Galmuri11, sans-serif';
 
 export const C = {
-  ink: '#1a140d',
-  paper: '#e8dcc0',
-  paperDark: '#cdbd98',
-  gold: '#e0b23c',
+  ink: '#17120d',
+  paper: '#efe6d3',
+  paperDark: '#cbbd9f',
+  gold: '#f0c75e',
   goldDark: '#8a6a1c',
-  red: '#b4302a',
-  green: '#4f8a3a',
-  blue: '#3f6fa8',
-  grey: '#7a7268',
-  white: '#f4efe4',
-  panel: 0x2a2219,
-  panelLight: 0x4a3b2a,
-  border: 0xe0b23c,
+  red: '#e8695c',
+  green: '#7fd05a',
+  blue: '#6fb0f0',
+  grey: '#a2977f',
+  white: '#fbf6ea',
+  panel: 0x241c15,
+  panelLight: 0x4d4030,
+  border: 0xe3b341,
   shadow: 0x000000,
   road: 0x8a6a3c,
   roadDark: 0x5a4424,
@@ -113,5 +117,5 @@ export const REGION_COLOR: Record<string, number> = {
  * Phaser 는 글자를 그려 보고 픽셀을 훑어 높이를 재는데, 안드로이드 웹뷰는 1~2px 크게 재서
  * 글씨가 아래로 밀려 소식 줄·창 제목 테두리 밖으로 삐져나갔다.
  */
-export const TEXT = { fontFamily: FONT, fontSize: '11px', color: C.paper, resolution: K, metrics: { ascent: 13, descent: 2, fontSize: 15 } } as const;
-export const TEXT_SMALL = { fontFamily: FONT_SMALL, fontSize: '9px', color: C.paper, resolution: K, metrics: { ascent: 10, descent: 1, fontSize: 11 } } as const;
+export const TEXT = { fontFamily: FAMILY, fontSize: '11px', fontStyle: '600', color: C.paper, resolution: K, metrics: { ascent: 11, descent: 4, fontSize: 15 } } as const;
+export const TEXT_SMALL = { fontFamily: FAMILY, fontSize: '9px', fontStyle: '600', color: C.paper, resolution: K, metrics: { ascent: 9, descent: 2, fontSize: 11 } } as const;

@@ -37,14 +37,17 @@ export function makeButton(scene: Phaser.Scene, x: number, y: number, label: str
     ? nine(scene, 0, 0, w, h, buttonKey(scene, base, o.disabled ? 'd' : 'n'), 3)
     : scene.add.rectangle(0, 0, w, h, o.disabled ? 0x3a3a3a : (o.selected ? SEL : o.color ?? C.panelLight)).setOrigin(0).setStrokeStyle(1, o.disabled ? 0x555555 : C.border);
   const small = o.small ?? h < 18;
-  const t = scene.add.text(w / 2, h / 2 + (skin ? 0.5 : 0), label, { ...(small ? TEXT_SMALL : TEXT), color: o.disabled ? '#777' : (o.textColor ?? C.paper) }).setOrigin(0.5);
+  const t = scene.add.text(w / 2, h / 2 - (skin ? 0.3 : 0), label, { ...(small ? TEXT_SMALL : TEXT), fontStyle: '700', color: o.disabled ? '#8a8378' : (o.textColor ?? C.white) }).setOrigin(0.5);
   c.add([bg, t]);
   c.setSize(w, h);
   const px = Math.max(0, (TOUCH - w) / 2), py = Math.max(0, (TOUCH - h) / 2);
   // 못 누르는 단추도 입력은 삼킨다(아래 지도·창 바깥으로 새지 않게)
-  bg.setInteractive(new Phaser.Geom.Rectangle(-px, -py, w + px * 2, h + py * 2), Phaser.Geom.Rectangle.Contains);
+  const hk = skin ? K : 1; // 9분할 판은 K 배로 그려 1/K 로 줄였다 → 누르는 범위도 K 배 좌표
+  bg.setInteractive(new Phaser.Geom.Rectangle(-px * hk, -py * hk, (w + px * 2) * hk, (h + py * 2) * hk), Phaser.Geom.Rectangle.Contains);
   if (bg.input) bg.input.cursor = o.disabled ? 'default' : 'pointer';
-  bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); });
+  bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (!o.disabled && skin) { bg.setTint(0xc8c0b4); t.setY(h / 2 + 0.4); } });
+  const release = () => { if (skin) { bg.clearTint(); t.setY(h / 2 - 0.3); } };
+  bg.on('pointerout', release); bg.on('pointerup', release);
   if (!o.disabled) {
     bg.on('pointerover', () => skin ? bg.setTexture(buttonKey(scene, base, 'h')) : bg.setFillStyle(0x6a5a3a));
     bg.on('pointerout', () => skin ? bg.setTexture(buttonKey(scene, base, 'n')) : bg.setFillStyle(o.selected ? SEL : o.color ?? C.panelLight));
@@ -75,33 +78,35 @@ export class Window extends Phaser.GameObjects.Container {
     this.bw = w; this.bh = h; this.titleStr = title; this.closable = opts.closable !== false;
     const skin = hasSkin(scene);
     // 뒤 판: 화면 전체를 살짝 어둡게. 닫을 수 있는 창은 바깥을 누르면 닫힌다
-    const back = scene.add.rectangle(-x, -y, W, H, 0x000000, 0.3).setOrigin(0).setInteractive();
+    const back = scene.add.rectangle(-x, -y - 12, W, H + 24, 0x0c0906, 0.5).setOrigin(0).setInteractive();
     back.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     back.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (this.closable && isTap(p)) this.close(); });
     // 금테(6px) 만큼 아래로 늘려 그린다: 창마다 "bh - 24" 같은 아래쪽 글이 테두리에 잘리지 않게
     const fh = skin ? h + 8 : h;
-    const shadow = scene.add.rectangle(3, 3, w, fh, C.shadow, 0.55).setOrigin(0);
+    const shadow = skin ? nine(scene, -12, -9, w + 24, fh + 24, 'sk_shadow') : scene.add.rectangle(3, 3, w, fh, C.shadow, 0.55).setOrigin(0);
     const bg = scene.add.rectangle(0, 0, w, fh, C.panel, 1).setOrigin(0); if (skin) bg.setFillStyle(); // 누르기만 받는 판(그리지 않음)
     if (!skin) bg.setStrokeStyle(1, C.border);
     const frame = skin ? nine(scene, 0, 0, w, fh, 'sk_win', 6) : null;
     bg.setInteractive(); // 입력 삼키기
     bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     bg.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
-    const titleBar: any = skin ? scene.add.image(3, 2, 'sk_title').setOrigin(0).setDisplaySize(w - 6, TITLE_H - 2) : scene.add.rectangle(1, 1, w - 2, TITLE_H - 1, 0x8a6a1c).setOrigin(0);
-    const titleText = scene.add.text(5, 2 + (TITLE_H - 2) / 2, title, { ...TEXT, color: C.white }).setOrigin(0, 0.5);
+    const titleBar: any = skin ? scene.add.rectangle(7, TITLE_H + 0.5, w - 14, 1 / K, 0xfff0d2, 0.16).setOrigin(0) : scene.add.rectangle(1, 1, w - 2, TITLE_H - 1, 0x8a6a1c).setOrigin(0);
+    const titleText = scene.add.text(skin ? 8 : 5, 2.5 + (TITLE_H - 2) / 2, title, { ...TEXT, fontStyle: '800', color: skin ? '#f6d98a' : C.white }).setOrigin(0, 0.5);
     this.add(frame ? [back, shadow, frame, bg, titleBar, titleText] : [back, shadow, bg, titleBar, titleText]);
     if (this.closable) {
-      const x = makeButton(scene, w - 27, 2, '×', () => this.close(), { w: 24, h: TITLE_H - 2, color: 0xa0302a });
-      // 귀퉁이라 바깥쪽으로 크게 넓혀도 겹칠 것이 없다
-      (x as any).bg.input.hitArea.setTo(-6, -8, 36, TITLE_H + 12);
+      const x = makeButton(scene, w - 25, 3, '×', () => this.close(), { w: 20, h: TITLE_H - 4, color: 0x9a3a30 });
+      // 귀퉁이라 바깥쪽으로 크게 넓혀도 겹칠 것이 없다(9분할 판이면 K 배 좌표)
+      { const hk = skin ? K : 1; (x as any).bg.input.hitArea.setTo(-8 * hk, -10 * hk, 36 * hk, (TITLE_H + 14) * hk); }
       this.add(x);
     }
     this.content = scene.add.container(skin ? 2 : 0, TITLE_H + 2);
     this.add(this.content);
     scene.add.existing(this as unknown as Phaser.GameObjects.GameObject);
+    // 열릴 때: 아래에서 살짝 올라오며 또렷해진다
+    if (skin) { this.setAlpha(0); this.y = y + 7; scene.tweens.add({ targets: this, alpha: 1, y, duration: 150, ease: 'Cubic.easeOut' }); }
   }
   /** 닫기(×) 단추 가운데(화면 설계 좌표) */
-  closeCenter(): { x: number; y: number } { return { x: this.x + this.bw - 15, y: this.y + 2 + (TITLE_H - 2) / 2 }; }
+  closeCenter(): { x: number; y: number } { return { x: this.x + this.bw - 15, y: this.y + 3 + (TITLE_H - 4) / 2 }; }
   text(x: number, y: number, s: string, style: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}): Phaser.GameObjects.Text {
     const t = this.scene.add.text(x, y, s, { ...TEXT, ...style }); this.content.add(t); return t;
   }
@@ -115,8 +120,8 @@ export class Window extends Phaser.GameObjects.Container {
   mark(key: string, x: number, y: number): void { this.marks.set(key, { x, y }); }
   /** 초상(그림이 있으면 그림, 없으면 네모 + 이름). key 는 theme.portraitKey 로 고른다 */
   portrait(x: number, y: number, w: number, h: number, key: string | null, fallback = ''): void {
-    // 작은 칸은 48×56, 큰 칸(엔딩 카드)은 96×112 도트. 정수 배율이 아니어도 NEAREST 라 도트가 유지된다
-    const tex = key ? (w >= 80 && this.scene.textures.exists('P_' + key) ? 'P_' : 'p_') + key : '';
+    // 손그림 초상(256×320)을 칸에 꽉 차게 줄여 넣는다
+    const tex = key ? 'p_' + key : '';
     if (tex && this.scene.textures.exists(tex)) {
       const img = this.scene.add.image(x + w / 2, y + h / 2, tex);
       const sc = Math.max(w / img.width, h / img.height); img.setScale(sc);

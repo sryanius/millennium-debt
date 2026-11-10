@@ -19,6 +19,7 @@ import { openBuild, openForts, openTavern } from '../windows3';
 import { openEnding as openEnding4, openEvent } from '../windows4';
 import { openAutoTrade, openHelp, openNotebook, openSlots } from '../windows5';
 import { buttonKey, hasSkin, nine } from '../skin';
+import { faceAvatar } from '../unitArt';
 import { AUDIO } from '../audio';
 import { Tutorial } from '../tutorial';
 /** 위 오른쪽 단추 줄(의뢰·속도·부대·시스템): 손가락으로 누를 수 있게 22×18 + 틈 2 */
@@ -92,15 +93,15 @@ export class UIScene extends Phaser.Scene {
     }
     this.miniBlockedKey = [...this.g.blocked].join(',');
   }
-  /** 좌상: 축소 지도(실제 도트 지도) + 세계 지도 단추 */
+  /** 좌상: 축소 지도(손그림 지도를 줄인 것) + 세계 지도 단추 */
   private buildMinimap(): void {
     const m = this.g.world.map!; this.miniScale = (W >= 640 ? 84 : 68) / m.width; const sc = this.miniScale; const w = Math.round(m.width * sc), h = Math.round(m.height * sc);
     this.miniW = w; this.miniH = h;
     this.panel(2, 2, w + 4, h + 4);
-    if (this.textures.exists('mappx')) {
+    if (this.textures.exists('mappaint')) {
       const key = 'minimap' + w;
       if (!this.textures.exists(key)) {
-        const src = this.textures.get('mappx').getSourceImage() as HTMLImageElement;
+        const src = this.textures.get('mappaint').getSourceImage() as HTMLImageElement;
         const t = this.textures.createCanvas(key, w * K, h * K)!; const ctx = t.getContext(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(src, 0, 0, w * K, h * K); t.refresh();
       }
       this.add.image(4, 4, key).setOrigin(0).setScale(1 / K);
@@ -161,7 +162,7 @@ export class UIScene extends Phaser.Scene {
       // 초상: 얼굴 부분만(48×56 도트에서 위쪽 가운데)
       let face: Phaser.GameObjects.Image | null = null;
       const fs_ = sw >= 50 ? 0.73 : 0.54; const tx = sw >= 50 ? 26 : 19;
-      if (this.textures.exists('p_' + sq.id)) { face = this.add.image(0, 0, 'p_' + sq.id).setOrigin(0).setCrop(10, 4, 28, 30).setScale(fs_); face.setPosition(x + 3 - 10 * fs_, y + (sw >= 50 ? 3 : 6) - 4 * fs_); }
+      face = faceAvatar(this, x + 3, y + (sw >= 50 ? 3 : 6), 30 * fs_, sq.id);
       const name = this.add.text(x + tx, y + 3, (sw >= 50 ? (i + 1) + ' ' : '') + sq.leader.name.split(' ')[0], { ...TEXT_SMALL, color: C.gold });
       const state = this.add.text(x + tx, y + 12, '', { ...TEXT_SMALL, color: C.paperDark });
       const bars = this.add.graphics();

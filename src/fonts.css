@@ -1,3 +1,6 @@
 /* Galmuri 9·11 (SIL OFL 1.1, https://github.com/quiple/galmuri) — 게임이 쓰는 둘만 */
 @font-face { font-family: Galmuri11; src: url('galmuri/dist/Galmuri11.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: Galmuri9; src: url('galmuri/dist/Galmuri9.woff2') format('woff2'); font-display: block; }
+
+/* Pretendard (SIL OFL 1.1, https://github.com/orioncactus/pretendard) — 가변 글꼴 하나로 굵기 전부. 기호(⚑ 등)가 없을 때 Galmuri 로 넘어간다 */
+@font-face { font-family: Pretendard; src: url('./fonts/PretendardVariable.woff2') format('woff2-variations'), url('./fonts/PretendardVariable.woff2') format('woff2'); font-weight: 45 920; font-display: block; }

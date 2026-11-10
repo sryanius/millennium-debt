@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import type { Game } from '../../core/game';
 import type { Site } from '../../core/world';
 import { TERRAIN_COLOR } from '../../data/world';
-import { C, H, ICON, K, REGION_COLOR, SITE_COLOR, TEXT, TEXT_SMALL, UNIT_FRAME, UNIT_SCALE, W, siteIcon } from '../theme';
+import { C, H, ICON, K, REGION_COLOR, SITE_COLOR, TEXT, TEXT_SMALL, UNIT_FRAME, UNIT_SCALE_MAP, W, siteIcon } from '../theme';
+import { UNIT_FOOT } from '../unitArt';
 
 // 카메라 배율은 캔버스(×K) 기준. 설계값 ×K
 const REGION_ZOOM = 4 * K;
@@ -80,8 +81,8 @@ export class MapScene extends Phaser.Scene {
       if (this.textures.exists('units')) {
         const ring = this.shadow(0, 0, 14, 6, 0.9).setTint(0xe0b23c); (c as any).ring = ring; c.add(ring); // 고른 부대 표시
         const shadow = this.shadow(0, 0, 8, 3, 0.45);
-        const body = this.add.image(0, 2, 'units', UNIT_FRAME[sq.id] ?? 0).setOrigin(0.5, 1).setScale(UNIT_SCALE / 2).setFlipX(true); // 설계 16×20 크기로, 왼쪽(지도 안쪽)을 보게
-        const flag = this.add.image(5, -18, 'icons', ICON.flagBlue).setOrigin(0, 0.5);
+        const body = this.add.image(0, 2, 'units', UNIT_FRAME[sq.id] ?? 0).setOrigin(0.5, UNIT_FOOT).setScale(UNIT_SCALE_MAP).setFlipX(true); // 설계 16×20 크기로, 왼쪽(지도 안쪽)을 보게
+        const flag = this.add.image(5, -18, this.flagTex(), ICON.flagBlue).setOrigin(0, 0.5).setScale(1 / K);
         const num = this.add.text(9, -18.5, String(i + 1), { ...TEXT_SMALL, color: '#fff', stroke: '#000', strokeThickness: 2 }).setOrigin(0.5);
         c.add([shadow, body, flag, num]);
         (c as any).flag = flag; (c as any).sprite = true;
@@ -150,14 +151,32 @@ export class MapScene extends Phaser.Scene {
     }
     return this.add.image(x, y, key).setDisplaySize(w, h).setAlpha(alpha);
   }
+  /** 깃발 그림(16×16 설계, K 배로 그린다). 칸 이름 = theme.ICON 의 깃발 번호 */
+  private flagTex(): string {
+    const key = 'flags';
+    if (!this.textures.exists(key)) {
+      const S = K; const cols: [number, string, string][] = [[ICON.flagBlue, '#4f8fe0', '#2a5aa0'], [ICON.flagRed, '#e0574c', '#9a2a22'], [ICON.flagPurple, '#a060d8', '#5e2f8e'], [ICON.flagGold, '#f0c75e', '#a67a18']];
+      const cv = document.createElement('canvas'); cv.width = 16 * S * cols.length; cv.height = 16 * S;
+      const ctx = cv.getContext('2d', { willReadFrequently: true })!; ctx.scale(S, S);
+      cols.forEach(([, c1, c2], i) => {
+        const x = i * 16; ctx.lineJoin = 'round';
+        ctx.fillStyle = '#2a1c10'; ctx.fillRect(x + 2.2, 1.5, 1.6, 13.5);
+        ctx.beginPath(); ctx.moveTo(x + 3.8, 2.2); ctx.quadraticCurveTo(x + 8, 0.6, x + 13.4, 3.2); ctx.quadraticCurveTo(x + 10, 5.2, x + 13.2, 8.6); ctx.quadraticCurveTo(x + 8, 7.4, x + 3.8, 9.4); ctx.closePath();
+        const g = ctx.createLinearGradient(0, 1, 0, 10); g.addColorStop(0, c1); g.addColorStop(1, c2); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = '#1a1008'; ctx.stroke();
+      });
+      const tex = this.textures.addCanvas(key, cv)!; cols.forEach(([f], i) => tex.add(f, 0, i * 16 * S, 0, 16 * S, 16 * S));
+    }
+    return key;
+  }
   /** 세계 지도의 지역 이름표 바탕(어두운 판 + 지역색 테두리) */
   private tagTex(color: number): string {
     const key = 'mtag' + color.toString(16);
     if (!this.textures.exists(key)) {
       const S = K; const cv = document.createElement('canvas'); cv.width = 66 * S; cv.height = 13 * S;
       const ctx = cv.getContext('2d', { willReadFrequently: true })!;
-      ctx.fillStyle = 'rgba(30,24,18,0.78)'; ctx.fillRect(0, 0, cv.width, cv.height);
-      ctx.strokeStyle = '#' + color.toString(16).padStart(6, '0'); ctx.lineWidth = S; ctx.strokeRect(S / 2, S / 2, cv.width - S, cv.height - S);
+      const r = 6 * S, x0 = S / 2, y0 = S / 2, w = cv.width - S, h = cv.height - S;
+      ctx.beginPath(); ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + h, r); ctx.arcTo(x0 + w, y0 + h, x0, y0 + h, r); ctx.arcTo(x0, y0 + h, x0, y0, r); ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath();
+      ctx.fillStyle = 'rgba(24,18,12,0.8)'; ctx.fill(); ctx.strokeStyle = '#' + color.toString(16).padStart(6, '0'); ctx.lineWidth = S * 0.8; ctx.stroke();
       this.textures.addCanvas(key, cv);
     }
     return key;
@@ -184,10 +203,9 @@ export class MapScene extends Phaser.Scene {
   private drawTerrain(): void {
     const m = this.game_.world.map;
     if (!m) return;
-    // 도트 대륙 지도(《균열의 시대》 손그림 지도를 4px/칸 도트로, tools/pixel-map.mjs). 격자 320×220 에 맞춘다.
-    if (this.textures.exists('mappx')) {
-      this.textures.get('mappx').setFilter(Phaser.Textures.FilterMode.NEAREST);
-      this.add.image(0, 0, 'mappx').setOrigin(0).setDisplaySize(m.width, m.height).setDepth(-10);
+    // 손그림 대륙 지도(《균열의 시대》 지도, tools/map-paint.mjs). 격자 320×220 에 맞춘다.
+    if (this.textures.exists('mappaint')) {
+      this.add.image(0, 0, 'mappaint').setOrigin(0).setDisplaySize(m.width, m.height).setDepth(-10);
       return;
     }
     const tex = this.textures.createCanvas('terrain', m.width, m.height)!;
@@ -214,7 +232,7 @@ export class MapScene extends Phaser.Scene {
    */
   private bakeLabels(sites: Site[]): void {
     const key = 'mlabels'; if (this.textures.exists(key)) return;
-    const tmp = sites.map(s => this.make.text({ x: 0, y: 0, text: s.name, style: { ...TEXT_SMALL, color: s.kind === 'castle' ? '#fbf3dc' : '#e4d6b4', stroke: '#21180f', strokeThickness: 2 }, add: false }));
+    const tmp = sites.map(s => this.make.text({ x: 0, y: 0, text: s.name, style: { ...TEXT_SMALL, fontStyle: s.kind === 'castle' ? '800' : '700', color: s.kind === 'castle' ? '#fff6dc' : '#eadcbc', stroke: '#21180f', strokeThickness: 2.6 }, add: false }));
     const AW = 2048; let x = 0, y = 0, rowH = 0; const pos: [number, number, number, number][] = [];
     for (const t of tmp) {
       const cw = t.canvas.width, ch = t.canvas.height;
@@ -240,24 +258,24 @@ export class MapScene extends Phaser.Scene {
     const color = SITE_COLOR[s.kind] ?? 0xffffff;
     const owner = s.owner ? this.game_.world.factions.get(s.owner) : undefined;
     const ownerColor = owner?.color ? Phaser.Display.Color.HexStringToColor(owner.color).color : 0x333333;
-    const sprite = this.textures.exists('icons');
+    const sprite = this.textures.exists('sites');
     m.add(sprite ? this.shadow(0, 1, 12, 4, 0.35) : this.add.rectangle(0, 0, size + 4, size + 4, ownerColor, 0.9).setOrigin(0.5), 9.6);
     const box: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle = sprite
       ? (this.textures.exists('sites')
-        ? this.add.image(0, 3, 'sites', siteIcon(s.kind, s.size)).setOrigin(0.5, 1).setScale(s.kind !== 'castle' ? 0.31 : s.size >= 5 ? 0.46 : s.size >= 3 ? 0.39 : 0.34)
-        : this.add.image(0, -5, 'icons', siteIcon(s.kind, s.size)).setOrigin(0.5))
+        ? this.add.image(0, 3, 'sites', siteIcon(s.kind, s.size)).setOrigin(0.5, 1).setScale((s.kind !== 'castle' ? 0.44 : s.size >= 5 ? 0.66 : s.size >= 3 ? 0.56 : 0.48) / 3) // 그림이 설계 크기의 3배
+        : this.add.rectangle(0, 0, size, size, color).setOrigin(0.5))
       : this.add.rectangle(0, 0, size, size, color).setOrigin(0.5).setStrokeStyle(1, 0x111111);
     m.add(box, s.kind === 'castle' ? 10.6 : 10.5);
     // 잿빛 교단 점령지는 빨간 깃발(GDD §7.1). 함락·탈환에 따라 켜고 끈다
     const f = sprite
-      ? this.add.image(7, -14, 'icons', ICON.flagRed).setOrigin(0.5)
+      ? this.add.image(7, -14, this.flagTex(), ICON.flagRed).setOrigin(0.5).setScale(1 / K)
       : this.add.rectangle(size / 2 + 1, -size / 2 - 3, 5, 4, C.enemy).setOrigin(0, 0);
     const flag = m.add(f, 10.7, this.game_.enemyHeld.has(s.id));
     this.heldFlags.set(s.id, flag);
     const label = m.add(this.add.image(0, sprite ? 3 : size / 2 + 2, 'mlabels', s.id).setOrigin(0.5, 0).setScale(1 / K), 10.8);
     (label as any).baseOy = label.oy;
     const big = box instanceof Phaser.GameObjects.Image && box.texture.key === 'sites';
-    if (sprite) box.setInteractive({ hitArea: big ? new Phaser.Geom.Rectangle(-8, 0, 64, 80) : new Phaser.Geom.Rectangle(-6, -2, 28, 30), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    if (sprite) box.setInteractive({ hitArea: big ? new Phaser.Geom.Rectangle(-24, 0, 192, 240) : new Phaser.Geom.Rectangle(-6, -2, 28, 30), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
     else box.setInteractive({ useHandCursor: true });
     box.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       if (this.drag?.moved) return; ev.stopPropagation(); this.events.emit('site-click', s.id);
@@ -431,8 +449,8 @@ export class MapScene extends Phaser.Scene {
       const c = this.add.container(site.x, site.y).setDepth(25).setScale(K / this.cameras.main.zoom);
       if (this.textures.exists('units')) {
         const sh = this.shadow(4, 0, 8, 3, 0.45);
-        const body = this.add.image(4, 2, 'units', b.kind === 'rebel' ? UNIT_FRAME.rebel : UNIT_FRAME.bandit).setOrigin(0.5, 1).setScale(UNIT_SCALE / 2);
-        const flag = this.add.image(8, -19, 'icons', b.kind === 'rebel' ? ICON.flagPurple : ICON.flagRed).setOrigin(0, 0.5);
+        const body = this.add.image(4, 2, 'units', b.kind === 'rebel' ? UNIT_FRAME.rebel : UNIT_FRAME.bandit).setOrigin(0.5, UNIT_FOOT).setScale(UNIT_SCALE_MAP);
+        const flag = this.add.image(8, -19, this.flagTex(), b.kind === 'rebel' ? ICON.flagPurple : ICON.flagRed).setOrigin(0, 0.5).setScale(1 / K);
         c.add([sh, body, flag]);
       } else {
         const pole = this.add.rectangle(3, -12, 1, 12, 0x222222).setOrigin(0, 0);

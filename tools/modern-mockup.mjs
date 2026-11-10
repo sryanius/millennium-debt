@@ -14,8 +14,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const ART = path.join(ROOT, 'mercenary/public/art'); const DIR = path.join(ROOT, 'docs/mercenary/art-samples/modern');
 const SHOTS = process.argv[2]; // 게임 화면 캡처(now-battle1.png, now-squad.png, now-map.png, map-nolabel.png = 이름표·UI 를 숨긴 지도). 없으면 이미 있는 것을 쓴다
 
-fs.copyFileSync(path.join(ART, 'units.png'), path.join(DIR, 'px-units.png'));
-fs.copyFileSync(path.join(ART, 'battle/farm.png'), path.join(DIR, 'px-farm.png'));
+// 도트 병사·전장은 게임에서 빠졌다(2026-11-10). 시안 폴더에 남겨 둔 사본(px-units.png · px-farm.png)을 그대로 쓴다
+
 fs.copyFileSync(path.join(ART, 'portraits/kael.png'), path.join(DIR, 'kael-face.png'));
 // 손그림 지도에서 캡처와 같은 자리(카메라 23.6,123 부터 152.9×86 칸 = 그림 94,492 부터 612×344)를 잘라 배경으로
 await sharp(path.join(ART, 'map-far.jpg')).extract({ left: 94, top: 492, width: 612, height: 344 }).resize(1440, 810, { kernel: 'cubic' }).jpeg({ quality: 84 }).toFile(path.join(DIR, 'map-paint.jpg'));

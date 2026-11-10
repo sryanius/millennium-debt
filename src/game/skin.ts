@@ -1,69 +1,87 @@
 import Phaser from 'phaser';
+import { K } from './theme';
 
 /**
- * UI 도트 스킨: 창·패널·제목 줄·버튼을 코드로 그린 텍스처(9분할). 설계 1px = 화면 3px(K=3).
- * 원작의 갈색 판 + 금테 느낌. 그림 파일이 없어도 되고, 색만 바꿔 버튼 변형을 만든다.
+ * UI 스킨(요즘 식): 창·패널·단추를 코드로 그린 텍스처(9분할). 둥근 모서리 + 위아래 그러데이션 + 가는 밝은 테.
+ * 캔버스 픽셀 1:1 로 보이게 설계 크기의 K 배로 그리고, 놓을 때 1/K 로 줄인다(nine). 그림 파일이 없어도 되고, 색만 바꿔 단추 변형을 만든다.
  */
 type RGB = [number, number, number];
 const hex = (c: number): RGB => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 const css = ([r, g, b]: RGB, a = 1) => `rgba(${r},${g},${b},${a})`;
 const mix = (a: RGB, b: RGB, t: number): RGB => [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
-const INK: RGB = [20, 16, 24], GOLD0: RGB = [122, 90, 26], GOLD1: RGB = [214, 168, 58], GOLD2: RGB = [248, 226, 150], WHITE: RGB = [255, 250, 235];
+const INK: RGB = [14, 10, 6], WHITE: RGB = [255, 244, 222], GOLD: RGB = [227, 179, 65];
 
-function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (px: (x: number, y: number, c: RGB, a?: number) => void) => void): void {
+/** 설계 크기 w×h 의 캔버스 텍스처(안에서는 설계 좌표로 그린다) */
+function canvasTex(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
   if (scene.textures.exists(key)) return;
-  const t = scene.textures.createCanvas(key, w, h)!; const ctx = t.getContext();
-  const px = (x: number, y: number, c: RGB, a = 1) => { ctx.fillStyle = css(c, a); ctx.fillRect(x, y, 1, 1); };
-  draw(px); t.refresh(); t.setFilter(Phaser.Textures.FilterMode.NEAREST);
+  const t = scene.textures.createCanvas(key, w * K, h * K)!; const ctx = t.getContext();
+  ctx.scale(K, K); draw(ctx); t.refresh();
 }
+/** 둥근 네모 길 */
+function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function grad(ctx: CanvasRenderingContext2D, y0: number, y1: number, a: string, b: string): CanvasGradient { const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
 
-/** 창 판(24×24, 9분할 테두리 6): 검은 윤곽 → 금테(밝은 위·왼, 어두운 아래·오른) → 안쪽 그림자 → 디더 바탕 + 모서리 징 */
-function panelTex(scene: Phaser.Scene, key: string, fill: RGB, alpha: number): void {
-  canvasTex(scene, key, 24, 24, px => {
-    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-      const e = Math.min(x, y, 23 - x, 23 - y);
-      if (e === 0) px(x, y, INK);
-      else if (e === 1) px(x, y, (x + y < 24 ? GOLD1 : GOLD0));
-      else if (e === 2) px(x, y, (x + y < 24 ? GOLD2 : GOLD1));
-      else if (e === 3) px(x, y, INK, 0.85);
-      else px(x, y, e === 4 ? mix(fill, INK, 0.25) : fill, alpha); // 가운데(늘어나는 칸)는 무늬 없이
-    }
-    for (const [cx, cy] of [[2, 2], [21, 2], [2, 21], [21, 21]]) { px(cx, cy, WHITE); px(cx + (cx < 12 ? 1 : -1), cy + (cy < 12 ? 1 : -1), GOLD0); }
+/** 9분할 칸 크기(설계 px): 키 앞머리로 정한다 */
+const EDGE: [string, number][] = [['sk_btn', 5], ['sk_win', 10], ['sk_panel', 7], ['sk_shadow', 16], ['sk_pill', 7], ['sk_card', 5]];
+const edgeOf = (key: string) => (EDGE.find(([p]) => key.startsWith(p)) ?? ['', 6])[1];
+
+/** 판(32×32): 위가 살짝 밝은 어두운 갈색 + 가는 밝은 테. gold 면 위쪽에 금빛 실선 */
+function panelTex(scene: Phaser.Scene, key: string, top: RGB, bottom: RGB, alpha: number, r: number, gold: boolean): void {
+  canvasTex(scene, key, 32, 32, ctx => {
+    rr(ctx, 0.5, 0.5, 31, 31, r); ctx.fillStyle = grad(ctx, 0, 32, css(top, alpha), css(bottom, alpha)); ctx.fill();
+    ctx.lineWidth = 2 / K; ctx.strokeStyle = css(WHITE, 0.16); ctx.stroke();
+    // 안쪽 윗선: 살짝 밝게(입체감)
+    ctx.save(); rr(ctx, 0.5, 0.5, 31, 31, r); ctx.clip();
+    ctx.fillStyle = gold ? css(GOLD, 0.85) : css(WHITE, 0.1); ctx.fillRect(0, 0.5, 32, gold ? 0.9 : 0.6);
+    ctx.restore();
   });
 }
-/** 제목 줄(8×14, 가로로만 늘림 — 창 제목 띠 높이 TITLE_H-2 와 같다): 금빛 띠 + 위 밝은 줄 + 아래 그림자 */
-function titleTex(scene: Phaser.Scene): void {
-  canvasTex(scene, 'sk_title', 8, 14, px => {
-    for (let y = 0; y < 14; y++) for (let x = 0; x < 8; x++) {
-      const c = y === 0 ? GOLD2 : y === 13 ? INK : y >= 11 ? GOLD0 : mix([150, 108, 32], [196, 150, 52], 1 - y / 11);
-      px(x, y, (x + y) % 4 === 0 && y > 0 && y < 11 ? mix(c, WHITE, 0.08) : c);
-    }
-  });
+/** 그림자(48×48, 칸 16): 창 뒤에 깔리는 흐린 검정 */
+function shadowTex(scene: Phaser.Scene): void {
+  canvasTex(scene, 'sk_shadow', 48, 48, ctx => { ctx.shadowColor = 'rgba(0,0,0,0.75)'; ctx.shadowBlur = 9 * K; ctx.shadowOffsetY = 2 * K; rr(ctx, 12, 11, 24, 24, 6); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill(); });
 }
-/** 버튼(12×12, 9분할 3): 바탕색별로 만든다. state: n 보통, h 올림, d 못 누름 */
+/** 단추(16×16, 칸 5): 바탕색별로 만든다. state: n 보통, h 올림, d 못 누름 */
 export function buttonKey(scene: Phaser.Scene, base: number, state: 'n' | 'h' | 'd'): string {
   const key = `sk_btn_${base.toString(16)}_${state}`;
-  let f = hex(base); if (state === 'h') f = mix(f, WHITE, 0.18); if (state === 'd') f = [58, 56, 60];
-  const edge = state === 'd' ? [90, 88, 92] as RGB : GOLD1;
-  canvasTex(scene, key, 12, 12, px => {
-    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
-      const e = Math.min(x, y, 11 - x, 11 - y);
-      if (e === 0) px(x, y, (x === 0 || x === 11) && (y === 0 || y === 11) ? [0, 0, 0] : INK, (x === 0 || x === 11) && (y === 0 || y === 11) ? 0 : 1);
-      else if (e === 1) px(x, y, y === 1 || x === 1 ? mix(edge, WHITE, 0.25) : mix(edge, INK, 0.35));
-      else px(x, y, y === 2 ? mix(f, WHITE, 0.22) : y >= 10 ? mix(f, INK, 0.3) : f);
-    }
+  let f = hex(base); if (state === 'h') f = mix(f, WHITE, 0.16); if (state === 'd') f = [52, 49, 46];
+  canvasTex(scene, key, 16, 16, ctx => {
+    // 아래 턱(눌리는 두께)
+    rr(ctx, 0.5, 1.2, 15, 14.3, 4); ctx.fillStyle = css(mix(f, INK, 0.62), state === 'd' ? 0.7 : 1); ctx.fill();
+    rr(ctx, 0.5, 0.5, 15, 14, 4); ctx.fillStyle = grad(ctx, 0, 15, css(mix(f, WHITE, state === 'd' ? 0.04 : 0.2), state === 'd' ? 0.85 : 1), css(mix(f, INK, 0.16), state === 'd' ? 0.85 : 1)); ctx.fill();
+    ctx.lineWidth = 2 / K; ctx.strokeStyle = css(WHITE, state === 'd' ? 0.1 : 0.3); ctx.stroke();
+    ctx.save(); rr(ctx, 0.5, 0.5, 15, 14, 4); ctx.clip(); ctx.fillStyle = css(WHITE, state === 'd' ? 0.04 : 0.16); ctx.fillRect(0, 0.6, 16, 0.6); ctx.restore();
   });
   return key;
 }
+/** 알약 모양 바탕(이름표·기록 줄): 반투명 어두운 판 */
+function pillTex(scene: Phaser.Scene, key: string, fill: RGB, alpha: number, line: RGB, la: number): void {
+  canvasTex(scene, key, 20, 14, ctx => { rr(ctx, 0.4, 0.4, 19.2, 13.2, 6.6); ctx.fillStyle = css(fill, alpha); ctx.fill(); ctx.lineWidth = 2 / K; ctx.strokeStyle = css(line, la); ctx.stroke(); });
+}
+/** 카드(목록 줄·대원 카드): 아주 옅은 밝은 판 */
+function cardTex(scene: Phaser.Scene, key: string, fill: RGB, a0: number, a1: number, line: RGB, la: number): void {
+  canvasTex(scene, key, 16, 16, ctx => { rr(ctx, 0.4, 0.4, 15.2, 15.2, 4); ctx.fillStyle = grad(ctx, 0, 16, css(fill, a0), css(fill, a1)); ctx.fill(); ctx.lineWidth = 2 / K; ctx.strokeStyle = css(line, la); ctx.stroke(); });
+}
 
 export function makeSkin(scene: Phaser.Scene): void {
-  panelTex(scene, 'sk_win', [46, 34, 26], 1);
-  panelTex(scene, 'sk_panel', [36, 28, 22], 1);
-  titleTex(scene);
+  panelTex(scene, 'sk_win', [50, 40, 30], [26, 20, 15], 0.97, 7, true);
+  panelTex(scene, 'sk_panel', [44, 35, 26], [24, 19, 14], 0.9, 5, false);
+  shadowTex(scene);
+  pillTex(scene, 'sk_pill', [20, 15, 10], 0.74, WHITE, 0.16);
+  pillTex(scene, 'sk_pill_gold', [236, 190, 84], 0.96, [255, 233, 168], 0.9);
+  pillTex(scene, 'sk_pill_red', [120, 34, 28], 0.9, [255, 170, 150], 0.5);
+  cardTex(scene, 'sk_card', WHITE, 0.1, 0.04, WHITE, 0.14);
+  cardTex(scene, 'sk_card_gold', GOLD, 0.26, 0.08, GOLD, 0.75);
+  cardTex(scene, 'sk_card_red', [224, 87, 76], 0.5, 0.3, [255, 170, 150], 0.6);
 }
 export const hasSkin = (scene: Phaser.Scene) => scene.textures.exists('sk_win');
 
-/** 9분할 판 */
-export function nine(scene: Phaser.Scene, x: number, y: number, w: number, h: number, key: string, edge = 6): Phaser.GameObjects.NineSlice {
-  return scene.add.nineslice(x, y, key, undefined, Math.max(w, edge * 2), Math.max(h, edge * 2), edge, edge, edge, edge).setOrigin(0);
+/**
+ * 9분할 판. 텍스처가 K 배라 크기·칸을 K 배로 주고 1/K 로 줄여 놓는다(설계 좌표 x,y,w,h 그대로 쓴다).
+ * 주의: 이 판에 누르는 범위(hitArea)를 줄 때는 K 배 좌표로 줘야 한다.
+ */
+export function nine(scene: Phaser.Scene, x: number, y: number, w: number, h: number, key: string, _edge = 6): Phaser.GameObjects.NineSlice {
+  const e = edgeOf(key) * K; const tw = Math.max(Math.round(w * K), e * 2), th = Math.max(Math.round(h * K), e * 2);
+  return scene.add.nineslice(x, y, key, undefined, tw, th, e, e, e, e).setOrigin(0).setScale(w * K / tw / K, h * K / th / K);
 }
