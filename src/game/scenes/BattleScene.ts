@@ -54,8 +54,8 @@ export class BattleScene extends Phaser.Scene {
     this.cameras.main.setZoom(K).centerOn(W / 2, H / 2);
     makeFx(this);
     // 바닥: 그림이 올 때까지 지형색, 그 위에 전장 그림(화면 전체)
-    this.bgFill = this.add.rectangle(0, 0, W, H, 0x6a5a3a).setOrigin(0).setDepth(0);
-    this.bg = this.add.image(0, 0, '__DEFAULT').setOrigin(0).setDepth(1).setVisible(false);
+    this.bgFill = this.add.rectangle(-8, -8, W + 16, H + 16, 0x6a5a3a).setOrigin(0).setDepth(0); // 화면이 흔들려도 뒤 지도가 안 보이게 조금 넘치게
+    this.bg = this.add.image(-6, -4, '__DEFAULT').setOrigin(0).setDepth(1).setVisible(false);
     // 전장 누르기 = 멈춤 + 명령 팝업. 화면 전체를 덮어 아래(지도·UI)로 누름이 새지 않게 한다
     const hit = this.add.rectangle(0, 0, W, H, 0, 0).setOrigin(0).setInteractive().setDepth(2);
     hit.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
@@ -169,7 +169,7 @@ export class BattleScene extends Phaser.Scene {
     const tk = 'bfp_' + key; this.bgWant = tk;
     const apply = () => {
       if (this.bgWant !== tk || !this.textures.exists(tk)) return;
-      this.bg.setTexture(tk).setDisplaySize(W, H).setVisible(true);
+      this.bg.setTexture(tk).setDisplaySize(W + 12, H + 8).setVisible(true);
       if (this.bgKey && this.bgKey !== tk && this.textures.exists(this.bgKey)) this.textures.remove(this.bgKey);
       this.bgKey = tk;
     };
@@ -227,10 +227,10 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({ targets: p, x: p.x + dir * (4 + Math.random() * 12), y: footY - 4 - Math.random() * 8, scale: FX_S * 1.7, alpha: 0, duration: 520, ease: 'Cubic.easeOut', onComplete: () => p.destroy() });
     }
     if (dmg >= 1) this.floatNum(x + (Math.random() - 0.5) * 8, y - 6 * F, String(dmg), big ? 'g' : 'w', big ? 1.5 : 1);
-    if (big) this.cameras.main.shake(130, 0.0045);
+    if (big) this.cameras.main.shake(120, 0.0011); // 세기 × 화면 폭 × 배율(K) 만큼 흔들린다 → 설계 3px 안팎
   }
   private floatNum(x: number, y: number, s: string, style: 'w' | 'g' | 'h', size: number): void {
-    const z = 0.62 * size * F; const n = numberSprite(this, s, style).setPosition(x, y).setScale(0.5 * z); this.fxLayer.add(n);
+    const z = 0.54 * size * F; const n = numberSprite(this, s, style).setPosition(x, y).setScale(0.5 * z); this.fxLayer.add(n);
     this.tweens.add({ targets: n, scale: 1.25 * z, y: y - 7 * F, duration: 110, ease: 'Cubic.easeOut', onComplete: () => this.tweens.add({ targets: n, scale: z, y: y - 20 * F, alpha: { from: 1, to: 0 }, duration: 620, ease: 'Sine.easeIn', onComplete: () => n.destroy() }) });
   }
   private healFx(x: number, y: number, h: number, amount: number): void {

@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { C, FONT, FONT_SMALL, H, K, TEXT, TEXT_SMALL, W } from './theme';
 import { buttonKey, hasSkin, nine } from './skin';
+import { faceAvatar, unitAvatar } from './unitArt';
 import { AUDIO } from './audio';
 
 /**
@@ -136,10 +137,25 @@ export class Window extends Phaser.GameObjects.Container {
   rect(x: number, y: number, w: number, h: number, color: number, alpha = 1): Phaser.GameObjects.Rectangle {
     const r = this.scene.add.rectangle(x, y, w, h, color, alpha).setOrigin(0); this.content.add(r); return r;
   }
+  /** 둥근 카드 판(옅은 밝은 판). kind: '' 보통 · 'gold' 고른 것·부대장 · 'red' 위험 */
+  card(x: number, y: number, w: number, h: number, kind: '' | 'gold' | 'red' = ''): Phaser.GameObjects.NineSlice {
+    const c = nine(this.scene, x, y, w, h, kind ? 'sk_card_' + kind : 'sk_card'); this.content.add(c); return c;
+  }
+  /** 채워지는 막대(체력·짐 등). ratio 0~1 */
+  bar(x: number, y: number, w: number, h: number, ratio: number, color: number): void {
+    this.rect(x, y, w, h, 0x0e0a06, 0.75); const fw = Math.max(0, Math.min(1, ratio)) * (w - 0.8); if (fw > 0.3) this.rect(x + 0.4, y + 0.4, fw, h - 0.8, color);
+  }
+  /** 얼굴 네모: 부대장은 초상(key), 대원은 병사 그림의 머리(frame) */
+  avatar(x: number, y: number, size: number, who: { key?: string; frame?: number }): void {
+    const img = (who.key ? faceAvatar(this.scene, x, y, size, who.key) : null) ?? unitAvatar(this.scene, x, y, size, who.frame ?? 0);
+    this.content.add(img);
+  }
   /** 눌러서 고르는 목록 줄(배경판). 고른 줄은 밝게 */
   row(x: number, y: number, w: number, h: number, selected: boolean, onTap: () => void, zebra = false): Phaser.GameObjects.Rectangle {
+    const skin = hasSkin(this.scene);
+    if (skin) this.card(x, y, w, h, selected ? 'gold' : '').setAlpha(selected ? 1 : zebra ? 1 : 0.6);
     const r = this.rect(x, y, w, h, selected ? SEL : C.panelLight, selected ? 0.9 : zebra ? 0.45 : 0.25);
-    if (selected) r.setStrokeStyle(1, C.border);
+    if (skin) r.setFillStyle(); else if (selected) r.setStrokeStyle(1, C.border);
     r.setInteractive({ useHandCursor: true });
     r.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     r.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (isTap(p)) { AUDIO.sfx('click'); onTap(); } });

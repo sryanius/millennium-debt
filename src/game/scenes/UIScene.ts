@@ -11,7 +11,7 @@ import { shortName } from '../formationView';
 import { GameClock as Clock } from '../../core/clock';
 import { FULL_H, FULL_W, TITLE_H, Window, makeButton } from '../Window';
 import { saveGame, startNewGame } from '../save';
-import { C, H, K, REGION_COLOR, TEXT, TEXT_SMALL, W, portraitKey } from '../theme';
+import { C, H, K, REGION_COLOR, TEXT, TEXT_SMALL, W, portraitKey, unitFrame } from '../theme';
 import type { MapScene } from './MapScene';
 import type { BattleScene } from './BattleScene';
 import { openCollector as openCollector2, openContract, openEquip, openHospital, openMilitary as openMilitary2, openRoster, openShop } from '../windows2';
@@ -451,30 +451,51 @@ export class UIScene extends Phaser.Scene {
     if (this.modal) return;
     this.g.selected = i;
     const sq = this.g.squads[i]; const st = sq.leader.stats;
-    const w = this.win(400, 226, sq.name + ' — ' + sq.leader.race + ' · ' + sq.leader.role);
-    w.portrait(6, 4, 40, 48, sq.id, sq.leader.name);
+    const w = this.win(440, 242, sq.name + ' — ' + sq.leader.race + ' · ' + sq.leader.role);
+    // 왼쪽: 큰 초상 + 있는 곳·하는 일·대열
+    w.portrait(8, 6, 78, 98, sq.id, sq.leader.name);
     const where = sq.siteId ? this.g.world.site(sq.siteId).name : (this.g.world.site((sq.pos as any).to).name + '로 이동 중');
-    w.small(52, 4, where + '  ·  ' + (sq.order === 'move' ? '이동' : sq.order === 'stay' ? '체재' : sq.order === 'build' ? '공사' : '대기') + '  ·  대열 ' + (FORMATION_BY_ID.get(sq.formation)?.name ?? sq.formation), { color: C.gold });
-    w.small(52, 16, 'HP ' + st.hp + '/' + st.maxHp + ' · 공격 ' + attackOf(sq.leader) + ' · 방어 ' + defenseOf(sq.leader) + ' · ' + levelOf(st.e) + '단계 · 피로 ' + st.f + ' · 상업 ' + st.t + ' · 공연 ' + st.p + ' · 건축 ' + st.b);
-    w.small(52, 28, '대원 ' + sq.members.length + '/8 · 급료 ' + fmt(sq.wages) + '/월 · 전투력 ' + Math.round(sq.power), { color: C.grey });
-    const cargo = Object.entries(sq.cargo);
-    let y = 40 + w.small(52, 40, '짐 ' + sq.load + '/' + sq.capacity + ': ' + (cargo.length ? cargo.map(([g, n]) => goodName(g) + ' ' + n).join(', ') : '없음'), { wordWrap: { width: 336 } }).height + 2;
+    w.small(8, 108, where, { fontStyle: '800', color: C.gold, wordWrap: { width: 80 } });
+    w.small(8, 120, (sq.order === 'move' ? '이동' : sq.order === 'stay' ? '체재' : sq.order === 'build' ? '공사' : '대기') + ' · ' + (FORMATION_BY_ID.get(sq.formation)?.name ?? sq.formation), { color: C.paperDark });
+    w.small(8, 132, levelOf(st.e) + '단계 · 피로 ' + st.f, { color: C.grey });
+    w.small(8, 143, '상업 ' + st.t + ' 공연 ' + st.p + ' 건축 ' + st.b, { color: C.grey });
+    // 오른쪽 위: 능력치 칸 3×2
+    const RX = 94, TW = 109, TH = 27, GAP = 5;
+    const tile = (col: number, row: number, label: string, value: string, bar?: { r: number; color: number }) => {
+      const x = RX + col * (TW + GAP), y = 6 + row * (TH + 4); w.card(x, y, TW, TH);
+      w.small(x + 6, y + 2.5, label, { color: C.grey });
+      w.text(x + 6, y + 11, value, { fontStyle: '800', color: C.white });
+      if (bar) w.bar(x + 52, y + 16, TW - 58, 4.5, bar.r, bar.color);
+    };
+    tile(0, 0, '체력', st.hp + '/' + st.maxHp, { r: st.hp / st.maxHp, color: st.hp < st.maxHp * 0.5 ? 0xe8695c : 0x7fd05a });
+    tile(1, 0, '공격', String(attackOf(sq.leader))); tile(2, 0, '방어', String(defenseOf(sq.leader)));
+    tile(0, 1, '전투력', String(Math.round(sq.power))); tile(1, 1, '급료(월)', fmt(sq.wages) + '골');
+    tile(2, 1, '짐', sq.load + '/' + sq.capacity, { r: sq.load / Math.max(1, sq.capacity), color: 0xe3b341 });
+    // 짐·의뢰·왕복 교역·건축
+    const cargo = Object.entries(sq.cargo); const IW = 3 * TW + 2 * GAP;
+    let y = 70;
+    if (cargo.length) y += w.small(RX, y, '짐: ' + cargo.map(([g, n]) => goodName(g) + ' ' + n).join(', '), { color: C.paperDark, wordWrap: { width: IW } }).height + 1;
     const qs = sq.quests.map(id => this.g.activeQuests.get(id)!).filter(Boolean);
-    y += w.small(52, y, '의뢰: ' + (qs.length ? qs.map(q => CIVIL_JOB_LABEL[q.job] + '→' + this.g.world.site(q.to).name + '(' + (q.deadline - this.g.day) + '일)').join(', ') : '없음'), { wordWrap: { width: 336 } }).height + 2;
-    if (sq.auto) y += w.small(52, y, '왕복 교역: ' + this.g.world.site(sq.auto.from).name + ' ↔ ' + this.g.world.site(sq.auto.to).name + ' ' + goodName(sq.auto.good) + ' · ' + sq.auto.trips + '회 · 판 돈 ' + fmt(sq.auto.earned) + '골', { color: C.gold, wordWrap: { width: 336 } }).height + 2;
-    if (sq.work) y += w.small(52, y, '건축: ' + sq.work.name + ' ' + Math.min(100, Math.round(sq.work.progress / sq.work.work * 100)) + '% (건축력 ' + sq.buildSkill + '/일)', { color: C.gold }).height + 2;
-    // 대원 목록: 3줄 × 3칸 (이름 · HP · 피로)
-    y = Math.max(y + 4, 58);
-    w.small(6, y, '대원', { color: C.gold }); y += 12;
-    if (!sq.members.length) w.small(6, y, '아직 대원이 없다 — 마을의 «용병 고용»에서 뽑는다', { color: C.grey });
+    y += w.small(RX, y, '의뢰: ' + (qs.length ? qs.map(q => CIVIL_JOB_LABEL[q.job] + '→' + this.g.world.site(q.to).name + '(' + (q.deadline - this.g.day) + '일)').join(', ') : '없음'), { color: C.paperDark, wordWrap: { width: IW } }).height + 1;
+    if (sq.auto) y += w.small(RX, y, '왕복 교역: ' + this.g.world.site(sq.auto.from).name + ' ↔ ' + this.g.world.site(sq.auto.to).name + ' ' + goodName(sq.auto.good) + ' · ' + sq.auto.trips + '회 · 판 돈 ' + fmt(sq.auto.earned) + '골', { color: C.gold, wordWrap: { width: IW } }).height + 1;
+    if (sq.work) y += w.small(RX, y, '건축: ' + sq.work.name + ' ' + Math.min(100, Math.round(sq.work.progress / sq.work.work * 100)) + '% (건축력 ' + sq.buildSkill + '/일)', { color: C.gold }).height + 1;
+    // 대원 카드: 3칸 × 3줄 (얼굴 · 이름 · 직업 단계 · 체력 · 피로)
+    y = Math.max(y + 3, 86);
+    w.small(RX, y, '대원 ' + sq.members.length + ' / 8', { fontStyle: '800', color: C.gold }); y += 13;
+    if (!sq.members.length) w.small(RX, y + 2, '아직 대원이 없다 — 마을의 «용병 고용»에서 뽑는다', { color: C.grey });
+    const CH = 23;
     sq.members.slice(0, 8).forEach((p, k) => {
-      const hurt = p.stats.hp < p.stats.maxHp * 0.5;
-      w.small(6 + (k % 3) * 130, y + Math.floor(k / 3) * 12, shortName(p.name, 5) + ' ' + p.role.slice(0, 3) + levelOf(p.stats.e) + ' ' + p.stats.hp + '/' + p.stats.maxHp + ' 피로' + p.stats.f, { color: hurt ? C.red : C.paper });
+      const x = RX + (k % 3) * (TW + GAP), cy = y + Math.floor(k / 3) * (CH + 3); const hurt = p.stats.hp < p.stats.maxHp * 0.5;
+      w.card(x, cy, TW, CH, hurt ? 'red' : ''); w.avatar(x + 3, cy + 3, 17, { frame: unitFrame(p.job, 'ally') });
+      w.small(x + 24, cy + 1.5, shortName(p.name, 5), { fontStyle: '700', color: C.white });
+      w.small(x + TW - 4, cy + 1.5, p.role.slice(0, 4) + ' ' + levelOf(p.stats.e), { color: C.grey }).setOrigin(1, 0);
+      w.small(x + 24, cy + 11, p.stats.hp + '/' + p.stats.maxHp, { color: hurt ? '#ffb4a6' : C.paperDark });
+      w.small(x + TW - 4, cy + 11, '피로 ' + p.stats.f, { color: C.grey }).setOrigin(1, 0);
     });
-    const by = w.bodyH - 28;
-    w.button(6, by, '지도에서 보기', () => { w.close(); this.map.focusSquad(i); }, { w: 110, h: 24 });
-    w.button(122, by, sq.auto ? '왕복 그만' : sq.order === 'move' ? '정지' : '대기', () => { this.g.stay(i); w.close(); }, { w: 80, h: 24 });
-    w.button(208, by, '부대원 편성', () => { w.close(); openRoster(this); }, { w: 110, h: 24, disabled: !sq.siteId });
+    const by = w.bodyH - 27;
+    w.button(RX, by, '지도에서 보기', () => { w.close(); this.map.focusSquad(i); }, { w: 104, h: 23 });
+    w.button(RX + 109, by, sq.auto ? '왕복 그만' : sq.order === 'move' ? '정지' : '대기', () => { this.g.stay(i); w.close(); }, { w: 76, h: 23 });
+    w.button(RX + 190, by, '부대원 편성', () => { w.close(); openRoster(this); }, { w: IW - 190, h: 23, disabled: !sq.siteId, color: 0xb8862a, textColor: '#2a1c05' });
   }
   private openLedger(): void {
     if (this.modal) return;

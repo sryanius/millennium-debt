@@ -81,7 +81,13 @@ function measure({ px, w, h }) {
   const maxW = Math.max(...rowW); let top = 0; while (top < h - 1 && rowW[top] < maxW * 0.22) top++;
   const avg = (a, b) => { let s = 0, n = 0; for (let y = Math.max(0, a); y < Math.min(h, b); y++) { s += rowC[y] * rowW[y]; n += rowW[y]; } return n ? s / n : w / 2; };
   const bodyH = h - top;
-  return { top, bodyH, footX: avg(h - Math.round(bodyH * 0.08), h), headX: avg(top, top + Math.round(bodyH * 0.14)) };
+  // 머리: 가슴 높이(몸의 24~46%) 불투명 점들의 가로 가운데값 = 몸통 축. 그 축 둘레(±몸 키의 11%)에서 처음 점이 충분히 나오는 줄이 정수리.
+  const xs = []; for (let y = top + Math.round(bodyH * 0.24); y < top + Math.round(bodyH * 0.46); y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 128) xs.push(x);
+  xs.sort((a, b) => a - b); const axis = xs.length ? xs[xs.length >> 1] : w / 2; const span = Math.round(bodyH * 0.11);
+  const near = (y) => { let n = 0, sx = 0; for (let x = Math.max(0, axis - span); x <= Math.min(w - 1, axis + span); x++) if (px[(y * w + x) * 4 + 3] > 128) { n++; sx += x; } return [n, sx]; };
+  let headTop = 0; while (headTop < h - 1 && near(headTop)[0] < bodyH * 0.05) headTop++;
+  let hn = 0, hs = 0; for (let y = headTop; y < Math.min(h, headTop + Math.round(bodyH * 0.2)); y++) { const [n, sx] = near(y); hn += n; hs += sx; }
+  return { top, bodyH, headTop, footX: avg(h - Math.round(bodyH * 0.08), h), headX: hn ? hs / hn : axis };
 }
 
 const meta = {}; const comp = [];
@@ -97,11 +103,16 @@ for (let i = 0; i < UNITS.length; i++) {
   const fx = (i % COLS) * FW, fy = Math.floor(i / COLS) * FH;
   comp.push({ input: img, left: fx + left, top: fy + top });
   // 얼굴 동그라미: 몸 윗부분 가운데(칸 좌표), 반지름은 몸 키의 1/7
-  const bodyTopY = top + m.top * s; const r = Math.round(m.bodyH * s / 7);
-  meta[k] = { f: i, hx: Math.round(left + m.headX * s), hy: Math.round(bodyTopY + r * 1.05), hr: r, h: Math.round(m.bodyH * s) };
+  const headTopY = top + m.headTop * s; const r = Math.round(m.bodyH * s / 7);
+  meta[k] = { f: i, hx: Math.round(left + m.headX * s), hy: Math.round(headTopY + r * 0.95), hr: r, h: Math.round(m.bodyH * s) };
 }
 const rows = Math.ceil(UNITS.length / COLS);
 await sharp({ create: { width: COLS * FW, height: rows * FH, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(comp).webp({ quality: 90, alphaQuality: 95, effort: 6 }).toFile(path.join(PUB, 'units.webp'));
 fs.writeFileSync(path.join(PUB, 'units.json'), JSON.stringify({ fw: FW, fh: FH, cols: COLS, units: meta }));
 await sharp({ create: { width: COLS * FW, height: rows * FH, channels: 3, background: '#8a7a52' } }).composite([{ input: await sharp(path.join(PUB, 'units.webp')).png().toBuffer(), left: 0, top: 0 }]).jpeg({ quality: 86 }).toFile(path.join(DOC, 'units-paint.jpg'));
+{ // 얼굴 네모 모음(확인용): 게임의 unitAvatar 와 같은 식으로 자른다
+  const faces = []; let n = 0; for (const m of Object.values(meta)) { const r = Math.round(m.hr * 1.15); const fx = (m.f % COLS) * FW, fy = Math.floor(m.f / COLS) * FH; const cx = Math.max(0, Math.min(FW - r * 2, m.hx - r)), cy = Math.max(0, Math.min(FH - r * 2, m.hy - r));
+    faces.push({ input: await sharp(path.join(PUB, 'units.webp')).extract({ left: fx + cx, top: fy + cy, width: r * 2, height: r * 2 }).resize(64, 64).png().toBuffer(), left: (n % 12) * 68 + 2, top: Math.floor(n / 12) * 68 + 2 }); n++; }
+  await sharp({ create: { width: 12 * 68, height: Math.ceil(n / 12) * 68, channels: 3, background: '#3a3125' } }).composite(faces).jpeg({ quality: 86 }).toFile(path.join(DOC, 'units-paint-faces.jpg'));
+}
 console.log(Object.keys(meta).length + '종', path.join(PUB, 'units.webp'), Math.round(fs.statSync(path.join(PUB, 'units.webp')).size / 1024) + 'KB');

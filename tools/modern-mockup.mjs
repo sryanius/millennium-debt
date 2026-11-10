@@ -18,7 +18,7 @@ const SHOTS = process.argv[2]; // 게임 화면 캡처(now-battle1.png, now-squa
 
 fs.copyFileSync(path.join(ART, 'portraits/kael.png'), path.join(DIR, 'kael-face.png'));
 // 손그림 지도에서 캡처와 같은 자리(카메라 23.6,123 부터 152.9×86 칸 = 그림 94,492 부터 612×344)를 잘라 배경으로
-await sharp(path.join(ART, 'map-far.jpg')).extract({ left: 94, top: 492, width: 612, height: 344 }).resize(1440, 810, { kernel: 'cubic' }).jpeg({ quality: 84 }).toFile(path.join(DIR, 'map-paint.jpg'));
+await sharp(path.join(ROOT, 'mercenary/tools/assets/map-far.jpg')).extract({ left: 94, top: 492, width: 612, height: 344 }).resize(1440, 810, { kernel: 'cubic' }).jpeg({ quality: 84 }).toFile(path.join(DIR, 'map-paint.jpg'));
 if (SHOTS) {
   await sharp(path.join(SHOTS, 'now-battle1.png')).jpeg({ quality: 88 }).toFile(path.join(DIR, 'now-battle.jpg'));
   await sharp(path.join(SHOTS, 'now-squad.png')).jpeg({ quality: 88 }).toFile(path.join(DIR, 'now-squad.jpg'));
