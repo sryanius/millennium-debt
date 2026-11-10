@@ -90,3 +90,13 @@ PWA manifest·서비스 워커(배포 빌드에서만)·아이콘(임시 도트)
 
 ## 그래픽
 게임 화면은 아직 네모·선·글자(Galmuri9/11 도트 글꼴). 6단계 도트 아트 **시안 A(코드로 그린 32색 도트)**는 [docs/mercenary/art-samples/](../docs/mercenary/art-samples/README.md)에 있고, `node mercenary/tools/pixel-samples.mjs` 로 다시 만든다. 글자까지 얹은 목업은 개발 서버의 `/art/mockup.html`. 논리 해상도 480×270, 정수 배율, 가로 전용.
+
+## 음악 출처
+
+게임 음악 3곡은 Kevin MacLeod (incompetech.com) 의 곡을 128k MP3 로 다시 담은 것이다(`tools/music-cc.mjs`).
+
+- 지도: «Suonatore di Liuto»
+- 전투: «Prelude and Action»
+- 엔딩: «Skye Cuillin»
+
+Kevin MacLeod (incompetech.com) — Licensed under Creative Commons: By Attribution 4.0 — http://creativecommons.org/licenses/by/4.0/

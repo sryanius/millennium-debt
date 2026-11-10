@@ -1,5 +1,5 @@
 /**
- * 음악·효과음. 음악은 로컬 AI(ACE-Step, tools/music-ai.mjs)로 만든 연주곡 파일(public/music/<이름>.mp3)을 되풀이해 틀고,
+ * 음악·효과음. 음악은 곡 파일(public/music/<이름>.mp3 — Kevin MacLeod, incompetech.com, CC BY 4.0. tools/music-cc.mjs)을 되풀이해 틀고,
  * 파일이 없거나 못 읽는 곳에서는 아래의 칩튠 합성으로 넘어간다. 효과음은 WebAudio 합성(파일 없음).
  * 칩튠: 16비트 RPG 풍: 펄스파 멜로디 + 삼각파 베이스 + 잡음 타악.
  * 브라우저 정책상 첫 터치/클릭 뒤에 소리가 난다. 켜고 끄기는 시스템 창, 설정은 localStorage(기기별 편의).
@@ -133,16 +133,19 @@ export class ChipAudio {
     if (t) return; // 읽는 중이거나 실패
     this.tracks.set(name, 'loading');
     fetch('music/' + name + '.mp3').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)).then(buf => {
-      // 모델이 곡 끝에 긴 무음을 남긴다(8~28초) → 뒤에서부터 0.1초씩 보며 소리가 있는 데까지만 쓴다
+      // 곡 끝에 무음이 길게 남아 있으면 되풀이할 때 뚝 끊긴다 → 뒤에서부터 0.1초씩 보며 소리가 있는 데까지만 쓴다
       const sr = buf.sampleRate, blk = Math.floor(sr * 0.1); const d0 = buf.getChannelData(0); let end = d0.length;
-      while (end > blk * 100) { let q = 0; for (let i = end - blk; i < end; i += 8) q += d0[i] * d0[i]; if (Math.sqrt(q / (blk / 8)) > 0.012) break; end -= blk; }
+      // «무음» 기준은 곡 평균 크기의 1/10(조용한 곡의 여린 끝부분을 잘라 먹지 않게)
+      let all = 0; for (let i = 0; i < d0.length; i += 32) all += d0[i] * d0[i]; const quiet = Math.max(0.0015, Math.sqrt(all / (d0.length / 32)) * 0.1);
+      while (end > blk * 100) { let q = 0; for (let i = end - blk; i < end; i += 8) q += d0[i] * d0[i]; if (Math.sqrt(q / (blk / 8)) > quiet) break; end -= blk; }
       end = Math.min(d0.length, end + Math.floor(sr * 0.2));
       const out = c.createBuffer(buf.numberOfChannels, end, sr);
       // 되풀이 이음매를 가리려고 처음 0.6초·끝 2.2초를 살짝 줄인다
       const a = Math.floor(sr * 0.6), z = Math.floor(sr * 2.2);
       for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = out.getChannelData(ch); d.set(buf.getChannelData(ch).subarray(0, end)); for (let i = 0; i < a && i < end; i++) d[i] *= i / a; for (let i = 0; i < z && i < end; i++) d[end - 1 - i] *= i / z; }
-      let sum = 0, n = 0; for (let i = 0; i < end; i += 16) { sum += d0[i] * d0[i]; n++; }
-      this.trackVol.set(name, Math.max(0.6, Math.min(2.4, 0.17 / Math.max(0.01, Math.sqrt(sum / n)))));
+      // 곡마다 크기가 많이 다르다(류트 독주는 관현악의 1/10) → 평균 크기를 맞추되, 가장 큰 순간이 넘치지 않는 데까지만 키운다
+      let sum = 0, n = 0, peak = 0.05; for (let i = 0; i < end; i += 16) { const v = d0[i]; sum += v * v; n++; if (v > peak) peak = v; else if (-v > peak) peak = -v; }
+      this.trackVol.set(name, Math.max(0.6, Math.min(8, 0.17 / Math.max(0.005, Math.sqrt(sum / n)), 0.95 / peak / 0.45)));
       this.tracks.set(name, out); if (this.song === name) this.startTrack(name);
     }).catch(() => { this.tracks.set(name, 'failed'); });
   }

@@ -551,7 +551,7 @@ export class UIScene extends Phaser.Scene {
     if (!win) location.href = 'codex.html';
   }
   private openSystem(): void {
-    const w = this.win(300, 238, '시스템');
+    const w = this.win(300, 252, '시스템');
     const end = w.menu([
       { label: '지금 저장', onClick: () => { this.toast(saveGame(this.g) ? '저장했다.' : '저장 실패'); } },
       { label: '저장 칸 (3)', onClick: () => openSlots(this) },
@@ -563,7 +563,9 @@ export class UIScene extends Phaser.Scene {
       { label: '새 게임', onClick: () => startNewGame() },
       { label: '닫기', onClick: () => w.close() },
     ], { cols: 2 });
-    w.small(6, end + 2, '자동 저장: 30초마다, 그리고 앱을 뒤로 보낼 때(전투 중에는 저장하지 않는다)', { color: C.grey });
+    w.small(6, end + 2, '자동 저장: 30초마다, 그리고 앱을 뒤로 보낼 때(전투 중에는 저장하지 않는다)', { color: C.grey, wordWrap: { width: 284 } });
+    // 음악 출처 표시(CC BY 4.0 의 조건)
+    w.small(6, end + 26, '음악: «Suonatore di Liuto» · «Prelude and Action» · «Skye Cuillin» — Kevin MacLeod (incompetech.com), CC BY 4.0', { color: C.grey, wordWrap: { width: 284 } });
   }
   /**
    * 속도 측정(시스템 창에서 켬): 왼쪽에 1초당 화면 수·한 화면 계산 시간·그래픽 칩 이름을 띄운다.
