@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { isTap } from '../Window';
 import type { Game } from '../../core/game';
 import type { Site } from '../../core/world';
 import { TERRAIN_COLOR } from '../../data/world';
@@ -71,8 +72,8 @@ export class MapScene extends Phaser.Scene {
       const lock = this.add.image(-26, 0, 'ic_lock').setScale(1 / K).setVisible(false);
       c.add([bg, t, lock]); c.setDepth(20); (c as any).regionId = r.id; (c as any).label = t; (c as any).lock = lock;
       bg.setInteractive({ useHandCursor: true });
-      bg.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-        if (this.drag?.moved) return; ev.stopPropagation(); this.showRegion(r.id);
+      bg.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        if (!isTap(p)) return; ev.stopPropagation(); this.showRegion(r.id);
       });
       this.regionLabels.push(c);
     }
@@ -278,8 +279,9 @@ export class MapScene extends Phaser.Scene {
     const big = box instanceof Phaser.GameObjects.Image && box.texture.key === 'sites';
     if (sprite) box.setInteractive({ hitArea: big ? new Phaser.Geom.Rectangle(-24, 0, 192, 240) : new Phaser.Geom.Rectangle(-6, -2, 28, 30), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
     else box.setInteractive({ useHandCursor: true });
-    box.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      if (this.drag?.moved) return; ev.stopPropagation(); this.events.emit('site-click', s.id);
+    // 손가락은 누르는 동안 몇 px 씩 움직인다 → «조금이라도 움직였으면 끌기» 로 보면 성이 잘 안 눌린다. 창 단추와 같은 기준(isTap: 설계 7px)으로 누름을 가린다
+    box.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+      if (!isTap(p)) return; ev.stopPropagation(); this.events.emit('site-click', s.id);
     });
     this.siteMarkers.set(s.id, m); this.siteLabels.set(s.id, label);
   }
@@ -295,7 +297,7 @@ export class MapScene extends Phaser.Scene {
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.drag || !p.isDown) return;
       const dx = p.x - this.drag.x, dy = p.y - this.drag.y;
-      if (Math.abs(dx) + Math.abs(dy) > 4) this.drag.moved = true;
+      if (Math.abs(dx) + Math.abs(dy) > 9) this.drag.moved = true; // 손가락 떨림(설계 3px)까지는 지도를 움직이지 않는다
       if (this.drag.moved) { cam.scrollX = this.drag.sx - dx / cam.zoom; cam.scrollY = this.drag.sy - dy / cam.zoom; this.clampCamera(); }
       // 손가락 속도(화면 px/ms, 최근 움직임에 무게)
       const now = performance.now(), v = this.vel, dt = Math.max(1, now - v.t);
@@ -303,11 +305,11 @@ export class MapScene extends Phaser.Scene {
       v.x = v.x * (1 - k) + ((p.x - v.px) / dt) * k; v.y = v.y * (1 - k) + ((p.y - v.py) / dt) * k;
       v.t = now; v.px = p.x; v.py = p.y;
     });
-    this.input.on('pointerup', () => {
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       const d = this.drag; this.time.delayedCall(0, () => { if (this.drag === d) this.drag = null; });
       // 휙 밀고 놓으면 조금 더 미끄러진다(폰 지도처럼). 멈췄다 놓으면(80ms) 그대로
       const v = this.vel;
-      if (d?.moved && performance.now() - v.t < 80 && Math.hypot(v.x, v.y) > 0.25) this.fling = { x: -v.x / cam.zoom, y: -v.y / cam.zoom };
+      if (d?.moved && !isTap(p) && performance.now() - v.t < 80 && Math.hypot(v.x, v.y) > 0.25) this.fling = { x: -v.x / cam.zoom, y: -v.y / cam.zoom };
     });
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => {
       if (this.inputBlocked()) return;
