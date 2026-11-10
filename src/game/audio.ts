@@ -1,5 +1,7 @@
 /**
- * 칩튠 음악·효과음(WebAudio 합성, 파일 없음). 16비트 RPG 풍: 펄스파 멜로디 + 삼각파 베이스 + 잡음 타악.
+ * 음악·효과음. 음악은 로컬 AI(ACE-Step, tools/music-ai.mjs)로 만든 연주곡 파일(public/music/<이름>.mp3)을 되풀이해 틀고,
+ * 파일이 없거나 못 읽는 곳에서는 아래의 칩튠 합성으로 넘어간다. 효과음은 WebAudio 합성(파일 없음).
+ * 칩튠: 16비트 RPG 풍: 펄스파 멜로디 + 삼각파 베이스 + 잡음 타악.
  * 브라우저 정책상 첫 터치/클릭 뒤에 소리가 난다. 켜고 끄기는 시스템 창, 설정은 localStorage(기기별 편의).
  */
 type Song = { bpm: number; lead: string; bass: string; drums?: string; leadVol?: number; bassVol?: number; duty?: number };
@@ -42,6 +44,12 @@ export class ChipAudio {
   private song: string | null = null; private want: string | null = null;
   private step = 0; private nextTime = 0; private timer: number | null = null;
   musicOn = true; sfxOn = true;
+  /** 곡 파일 상태: 읽는 중 · 준비됨(소리 자료) · 실패(칩튠으로) */
+  private tracks = new Map<string, AudioBuffer | 'loading' | 'failed'>();
+  private live: { name: string; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private files = false;
+  /** 곡마다 크기 보정(조용하게 만들어진 곡을 키운다) */
+  private trackVol = new Map<string, number>();
 
   constructor(headless = false) {
     if (headless) return;
@@ -54,7 +62,7 @@ export class ChipAudio {
   private init(): void {
     if (this.ctx) return;
     const AC = window.AudioContext || (window as any).webkitAudioContext; if (!AC) return;
-    this.setup(new AC());
+    this.setup(new AC()); this.files = true;
     this.timer = window.setInterval(() => this.pump(), 25);
   }
   private setup(ctx: BaseAudioContext): void {
@@ -89,7 +97,9 @@ export class ChipAudio {
   /** 앞으로 0.15초 분량을 미리 예약한다 */
   private pump(horizon = 0.15): void {
     const c = this.ctx; if (!c) return;
-    if (this.want !== this.song) { this.song = this.want; this.step = 0; this.nextTime = c.currentTime + 0.08; }
+    if (this.want !== this.song) { this.song = this.want; this.step = 0; this.nextTime = c.currentTime + 0.08; this.startTrack(this.song); }
+    // 곡 파일이 있으면(읽는 중 포함) 칩튠은 쉰다
+    if (this.files && this.song && this.tracks.get(this.song) !== 'failed') { this.nextTime = c.currentTime + 0.08; return; }
     const def = this.song ? SONGS[this.song] : null; if (!def) return;
     const lead = parse(def.lead), bass = parse(def.bass), drums = def.drums ? parse(def.drums) : [];
     const sp = 60 / def.bpm / 2; // 8분음표 길이
@@ -107,6 +117,34 @@ export class ChipAudio {
       if (drums.length) { const d = drums[i % drums.length]; if (d && d !== '-' && d !== '.') this.hit(t, d); }
       this.step++; this.nextTime += sp;
     }
+  }
+  /** 곡 파일을 튼다(없으면 읽어 온다). 앞 곡은 0.6초에 걸쳐 줄이고, 새 곡은 0.8초에 걸쳐 키운다 */
+  private startTrack(name: string | null): void {
+    const c = this.ctx as AudioContext | null; if (!c || !this.files) return;
+    if (this.live) { const { src, gain } = this.live; gain.gain.cancelScheduledValues(c.currentTime); gain.gain.setTargetAtTime(0, c.currentTime, 0.2); src.stop(c.currentTime + 0.9); this.live = null; }
+    if (!name) return;
+    const t = this.tracks.get(name);
+    if (t instanceof AudioBuffer) {
+      const src = c.createBufferSource(); src.buffer = t; src.loop = true; const gain = c.createGain();
+      gain.gain.setValueAtTime(0, c.currentTime); gain.gain.linearRampToValueAtTime(0.45 * (this.trackVol.get(name) ?? 1), c.currentTime + 0.8);
+      src.connect(gain).connect(this.musicBus); src.start(); this.live = { name, src, gain };
+      return;
+    }
+    if (t) return; // 읽는 중이거나 실패
+    this.tracks.set(name, 'loading');
+    fetch('music/' + name + '.mp3').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then(b => c.decodeAudioData(b)).then(buf => {
+      // 모델이 곡 끝에 긴 무음을 남긴다(8~28초) → 뒤에서부터 0.1초씩 보며 소리가 있는 데까지만 쓴다
+      const sr = buf.sampleRate, blk = Math.floor(sr * 0.1); const d0 = buf.getChannelData(0); let end = d0.length;
+      while (end > blk * 100) { let q = 0; for (let i = end - blk; i < end; i += 8) q += d0[i] * d0[i]; if (Math.sqrt(q / (blk / 8)) > 0.012) break; end -= blk; }
+      end = Math.min(d0.length, end + Math.floor(sr * 0.2));
+      const out = c.createBuffer(buf.numberOfChannels, end, sr);
+      // 되풀이 이음매를 가리려고 처음 0.6초·끝 2.2초를 살짝 줄인다
+      const a = Math.floor(sr * 0.6), z = Math.floor(sr * 2.2);
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = out.getChannelData(ch); d.set(buf.getChannelData(ch).subarray(0, end)); for (let i = 0; i < a && i < end; i++) d[i] *= i / a; for (let i = 0; i < z && i < end; i++) d[end - 1 - i] *= i / z; }
+      let sum = 0, n = 0; for (let i = 0; i < end; i += 16) { sum += d0[i] * d0[i]; n++; }
+      this.trackVol.set(name, Math.max(0.6, Math.min(2.4, 0.17 / Math.max(0.01, Math.sqrt(sum / n)))));
+      this.tracks.set(name, out); if (this.song === name) this.startTrack(name);
+    }).catch(() => { this.tracks.set(name, 'failed'); });
   }
   play(song: string | null): void { this.want = song; }
   setMusic(on: boolean): void { this.musicOn = on; this.save(); if (this.ctx) this.musicBus.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05); }

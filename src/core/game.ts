@@ -627,7 +627,7 @@ export class Game {
         if (left <= 0) {
           this.enemyHeld.add(b.site); this.bands = this.bands.filter(x => x !== b); this.forts.set(b.site, Math.round(fortMax(site) * 0.5));
           for (const s of this.squads) if (s.work?.site === b.site) { s.work = null; if (s.order === 'build') s.order = 'idle'; }
-          this.say('fort', '⚑ ' + site.name + '이(가) 잿빛 교단에 함락되었다! 길이 막혔다. 탈환하면 보수가 있다.');
+          this.say('fort', site.name + '이(가) 잿빛 교단에 함락되었다! 길이 막혔다. 탈환하면 보수가 있다.');
         }
       }
     }

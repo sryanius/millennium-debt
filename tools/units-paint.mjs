@@ -53,7 +53,7 @@ export const UNITS = [
   ['scribe', 'a thin scribe with round glasses in an ink-stained grey robe, holding a quill and a scroll', 198],
   // 적 10
   ['bandit', 'a scruffy bandit in a ragged brown hood and patched leather, holding a short curved sword', 200],
-  ['banditArcher', 'a hooded bandit archer in a dark green cloak drawing a longbow', 200],
+  ['banditArcher', 'a scruffy bandit archer in a ragged dark red hood and patched brown leather drawing a short bow', 200],
   ['banditBoss', 'a big burly bandit chief with a red bandana, bare muscular arms, a fur vest, holding two heavy cleavers', 228],
   ['rebel', 'a grey hooded cultist soldier with an ash-grey robe over armor, holding a spear', 202],
   ['rebelCrossbow', 'a grey hooded cultist crossbowman in an ash-grey robe, aiming a crossbow', 200],

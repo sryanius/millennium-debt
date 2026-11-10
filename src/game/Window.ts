@@ -38,8 +38,10 @@ export function makeButton(scene: Phaser.Scene, x: number, y: number, label: str
     ? nine(scene, 0, 0, w, h, buttonKey(scene, base, o.disabled ? 'd' : 'n'), 3)
     : scene.add.rectangle(0, 0, w, h, o.disabled ? 0x3a3a3a : (o.selected ? SEL : o.color ?? C.panelLight)).setOrigin(0).setStrokeStyle(1, o.disabled ? 0x555555 : C.border);
   const small = o.small ?? h < 18;
-  const t = scene.add.text(w / 2, h / 2 - (skin ? 0.3 : 0), label, { ...(small ? TEXT_SMALL : TEXT), fontStyle: '700', color: o.disabled ? '#8a8378' : (o.textColor ?? C.white) }).setOrigin(0.5);
+  const icon = label.startsWith('@') ? label.slice(1) : null; // '@ic_gear' 처럼 주면 글 대신 아이콘
+  const t = scene.add.text(w / 2, h / 2 - (skin ? 0.3 : 0), icon ? '' : label, { ...(small ? TEXT_SMALL : TEXT), fontStyle: '700', color: o.disabled ? '#8a8378' : (o.textColor ?? C.white) }).setOrigin(0.5);
   c.add([bg, t]);
+  if (icon) c.add(scene.add.image(w / 2, h / 2 - 0.3, icon).setScale(1 / K).setAlpha(o.disabled ? 0.45 : 1));
   c.setSize(w, h);
   const px = Math.max(0, (TOUCH - w) / 2), py = Math.max(0, (TOUCH - h) / 2);
   // 못 누르는 단추도 입력은 삼킨다(아래 지도·창 바깥으로 새지 않게)
@@ -149,6 +151,27 @@ export class Window extends Phaser.GameObjects.Container {
   avatar(x: number, y: number, size: number, who: { key?: string; frame?: number }): void {
     const img = (who.key ? faceAvatar(this.scene, x, y, size, who.key) : null) ?? unitAvatar(this.scene, x, y, size, who.frame ?? 0);
     this.content.add(img);
+  }
+  /**
+   * 삽화(art/scenes/<key>.jpg, 3:4). 처음 볼 때 불러오고, 올 때까지는 빈 카드. 금테 + 칸에 꽉 차게 자른다.
+   * 폰 그래픽 메모리를 아끼려고 한꺼번에 올려 두지 않는다.
+   */
+  picture(x: number, y: number, w: number, h: number, key: string): void {
+    const sc = this.scene; const tk = 'sc_' + key; this.card(x, y, w, h);
+    const show = () => {
+      if (!this.active || !sc.textures.exists(tk)) return;
+      const img = sc.add.image(x + w / 2, y + h / 2, tk); const s = Math.max(w / img.width, h / img.height); img.setScale(s).setCrop((img.width - w / s) / 2, (img.height - h / s) / 2, w / s, h / s);
+      const fr = sc.add.rectangle(x, y, w, h, 0, 0).setOrigin(0).setStrokeStyle(1, C.border, 0.9);
+      this.content.addAt(img, 1); this.content.addAt(fr, 2);
+    };
+    if (sc.textures.exists(tk)) { show(); return; }
+    sc.load.image(tk, 'art/scenes/' + key + '.jpg'); sc.load.once('complete', show); sc.load.start();
+  }
+  /** 상품·장비 아이콘(size×size, 왼쪽 위가 x,y). 그림이 없는 id 면 아무것도 안 그린다 */
+  item(x: number, y: number, size: number, id: string | null | undefined): void {
+    const f = id ? (this.scene.cache.json.get('itemsMeta') as Record<string, number> | undefined)?.[id] : undefined;
+    if (f === undefined || !this.scene.textures.exists('items')) return;
+    this.content.add(this.scene.add.image(x, y, 'items', f).setOrigin(0).setScale(size / 96));
   }
   /** 눌러서 고르는 목록 줄(배경판). 고른 줄은 밝게 */
   row(x: number, y: number, w: number, h: number, selected: boolean, onTap: () => void, zebra = false): Phaser.GameObjects.Rectangle {

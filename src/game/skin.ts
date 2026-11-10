@@ -64,7 +64,28 @@ function cardTex(scene: Phaser.Scene, key: string, fill: RGB, a0: number, a1: nu
   canvasTex(scene, key, 16, 16, ctx => { rr(ctx, 0.4, 0.4, 15.2, 15.2, 4); ctx.fillStyle = grad(ctx, 0, 16, css(fill, a0), css(fill, a1)); ctx.fill(); ctx.lineWidth = 2 / K; ctx.strokeStyle = css(line, la); ctx.stroke(); });
 }
 
+/** 작은 아이콘(12×12 설계): 글꼴에 없는 기호(⚙ ⚑ 🔒)를 대신한다. 크림색 + 옅은 그림자 */
+function iconTex(scene: Phaser.Scene, key: string, draw: (ctx: CanvasRenderingContext2D) => void): void {
+  canvasTex(scene, key, 12, 12, ctx => { ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = 0.8 * K; ctx.shadowOffsetY = 0.4 * K; ctx.fillStyle = '#fbf6ea'; ctx.strokeStyle = '#fbf6ea'; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; draw(ctx); });
+}
+function makeIcons(scene: Phaser.Scene): void {
+  iconTex(scene, 'ic_gear', ctx => {
+    ctx.translate(6, 6); ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; ctx.save(); ctx.rotate(a); ctx.rect(-1.05, -5.1, 2.1, 2.4); ctx.restore(); }
+    ctx.fill(); ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.arc(0, 0, 1.5, 0, Math.PI * 2, true); ctx.fill('evenodd');
+  });
+  iconTex(scene, 'ic_flag', ctx => {
+    ctx.fillRect(2.6, 1.4, 1.2, 9.6);
+    ctx.beginPath(); ctx.moveTo(3.8, 1.8); ctx.quadraticCurveTo(6.6, 0.8, 10.2, 2.6); ctx.quadraticCurveTo(8, 3.9, 10, 6.4); ctx.quadraticCurveTo(6.6, 5.6, 3.8, 6.8); ctx.closePath(); ctx.fill();
+  });
+  iconTex(scene, 'ic_lock', ctx => {
+    ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(6, 5, 2.3, Math.PI, 0); ctx.lineTo(8.3, 6); ctx.moveTo(3.7, 5); ctx.lineTo(3.7, 6); ctx.stroke();
+    rr(ctx, 2.6, 5.4, 6.8, 5, 1.2); ctx.fill();
+  });
+}
+
 export function makeSkin(scene: Phaser.Scene): void {
+  makeIcons(scene);
   panelTex(scene, 'sk_win', [50, 40, 30], [26, 20, 15], 0.97, 7, true);
   panelTex(scene, 'sk_panel', [44, 35, 26], [24, 19, 14], 0.9, 5, false);
   shadowTex(scene);

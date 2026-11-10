@@ -128,8 +128,8 @@ export class UIScene extends Phaser.Scene {
     const sx = x0 + TR_Q + TR_GAP;
     this.speedBtn = makeButton(this, sx, y, '▶1', () => this.cycleSpeed(), o);
     this.speedBtnAt = { x: sx + TR_BTN / 2, y: y + TR_H / 2 };
-    makeButton(this, sx + TR_BTN + TR_GAP, y, '⚑', () => { if (!this.busy) this.openSquads(); }, o);
-    makeButton(this, sx + 2 * (TR_BTN + TR_GAP), y, '⚙', () => { if (!this.busy) this.openSystem(); }, o);
+    makeButton(this, sx + TR_BTN + TR_GAP, y, '@ic_flag', () => { if (!this.busy) this.openSquads(); }, o);
+    makeButton(this, sx + 2 * (TR_BTN + TR_GAP), y, '@ic_gear', () => { if (!this.busy) this.openSystem(); }, o);
   }
   /** 속도 단추 가운데(튜토리얼이 가리킨다) */
   speedBtnAt = { x: 0, y: 0 };
@@ -264,7 +264,7 @@ export class UIScene extends Phaser.Scene {
       items.push({ label: '체재', onClick: () => { this.g.stay(this.g.selected); close(); } });
     } else {
       const band = this.g.bandAt(id);
-      if (band) items.push({ label: '⚑ ' + band.name + ' (×' + (3 + band.tier * 2) + ')', disabled: true });
+      if (band) items.push({ label: '적: ' + band.name + ' (×' + (3 + band.tier * 2) + ')', disabled: true });
       const enter = this.g.canEnter(this.g.selected, s.region);
       const label = !enter.ok ? '이동 불가 (' + enter.reason + ')' : eta === null ? '길이 없다' : '이동 (' + Math.ceil(eta) + '일)' + (s.kind === 'port' ? ' · 항구' : '');
       items.push({ label, disabled: !enter.ok || eta === null, onClick: () => { if (this.g.move(this.g.selected, id)) close(); } });
@@ -273,7 +273,7 @@ export class UIScene extends Phaser.Scene {
     }
     const cols = town ? 2 : 1; const rows = Math.ceil(items.length / cols);
     const ww = town ? 320 : 250; const hh = TITLE_H + 2 + 4 + rows * 26 + 30;
-    const enemy = this.g.enemyHeld.has(id) ? ' ⚑' : '';
+    const enemy = this.g.enemyHeld.has(id) ? ' · 적 점령' : '';
     const w = this.win(ww, hh, s.name + ' (' + KIND_LABEL[s.kind] + ' · ' + region + ')' + enemy);
     close = () => w.close();
     const end = w.menu(items, { cols, h: 22 });
@@ -311,7 +311,8 @@ export class UIScene extends Phaser.Scene {
       rows.slice(off, off + VIS).forEach((gid, k) => {
         const i = off + k; const y = LY + k * ROWH; const l = m.line(gid);
         w.row(LX, y, LW - 6, ROWH - 2, gid === sel, () => { sel = gid; render(); }, i % 2 === 0);
-        w.text(cols[0], y + 3, goodName(gid).slice(0, 7), { color: gid === sel ? C.white : C.paper });
+        w.item(cols[0] - 2, y + 1.5, 17, gid);
+        w.text(cols[0] + 18, y + 3, goodName(gid).slice(0, 6), { color: gid === sel ? C.white : C.paper });
         w.small(cols[1], y + 5, fmt(m.sellPrice(gid, sq.tradeSkill)), { color: '#8fd07a' });
         w.small(cols[2], y + 5, l ? String(l.stock) : '-');
         w.small(cols[3], y + 5, l ? fmt(m.buyPrice(gid, sq.tradeSkill)) : '-', { color: '#e2a08a' });
@@ -322,7 +323,8 @@ export class UIScene extends Phaser.Scene {
       const RX = 312, RW = 150;
       if (sel) {
         const l = m.line(sel); const have = sq.cargo[sel] ?? 0;
-        w.text(RX, LY, goodName(sel), { color: C.gold });
+        w.item(RX + RW - 34, LY - 6, 30, sel);
+        w.text(RX, LY, goodName(sel), { fontStyle: '800', color: C.gold });
         w.small(RX, LY + 18, '산값 ' + (l ? fmt(m.buyPrice(sel, sq.tradeSkill)) : '-') + '  ·  판값 ' + fmt(m.sellPrice(sel, sq.tradeSkill)), { color: C.paper });
         w.small(RX, LY + 30, '재고 ' + (l ? l.stock : '-') + '  ·  가진 것 ' + have + '  ·  빈칸 ' + Math.max(0, sq.capacity - sq.load), { color: C.paperDark });
         const act = (fn: () => { ok: boolean; reason?: string }) => { const r = fn(); if (!r.ok && r.reason) this.toast(r.reason); render(); };
@@ -441,10 +443,15 @@ export class UIScene extends Phaser.Scene {
     const w = this.win(420, TITLE_H + 2 + 6 * 26 + 10, '부대');
     this.g.squads.forEach((sq, i) => {
       const y = 4 + i * 26;
-      if (!this.g.isActive(i)) { w.small(8, y + 6, (i + 1) + ' ???  (아직 만나지 못한 부대장)', { color: C.grey }); return; }
+      if (!this.g.isActive(i)) { w.card(6, y, 402, 23).setAlpha(0.45); w.small(14, y + 6, (i + 1) + '  ???   아직 만나지 못한 부대장', { color: C.grey }); return; }
       const where = sq.siteId ? this.g.world.site(sq.siteId).name : (this.g.world.site((sq.pos as any).to).name + '로 이동 중');
-      w.button(6, y, (i + 1) + ' ' + sq.name, () => { this.g.selected = i; w.close(); this.openSquad(i); }, { w: 130, h: 22, selected: i === this.g.selected });
-      w.small(144, y + 6, where + '  ·  ' + (sq.order === 'move' ? '이동' : sq.order === 'stay' ? '체재' : sq.order === 'build' ? '공사' : '대기') + '  ·  짐 ' + sq.load + '/' + sq.capacity + '  ·  의뢰 ' + sq.quests.length);
+      w.row(6, y, 402, 23, i === this.g.selected, () => { this.g.selected = i; w.close(); this.openSquad(i); }, true);
+      w.avatar(9, y + 2.5, 18, { key: sq.id });
+      w.text(32, y + 4, (i + 1) + ' ' + sq.name, { fontStyle: '800', color: i === this.g.selected ? '#f6d98a' : C.white });
+      w.small(150, y + 2, where + ' · ' + (sq.order === 'move' ? '이동' : sq.order === 'stay' ? '체재' : sq.order === 'build' ? '공사' : '대기'), { color: C.paper });
+      w.small(150, y + 12, '대원 ' + sq.members.length + ' · 짐 ' + sq.load + '/' + sq.capacity + ' · 의뢰 ' + sq.quests.length, { color: C.grey });
+      const hp = sq.people.reduce((t, p) => t + p.stats.hp, 0) / Math.max(1, sq.people.reduce((t, p) => t + p.stats.maxHp, 0));
+      w.small(330, y + 2, '체력', { color: C.grey }); w.bar(330, y + 14, 70, 4.5, hp, hp > 0.5 ? 0x7fd05a : hp > 0.25 ? 0xe0c050 : 0xe8695c);
     });
   }
   private openSquad(i: number): void {
@@ -556,7 +563,7 @@ export class UIScene extends Phaser.Scene {
       { label: '새 게임', onClick: () => startNewGame() },
       { label: '닫기', onClick: () => w.close() },
     ], { cols: 2 });
-    w.small(6, end + 2, '시제품 · 설계 ' + W + '×' + H + ' · 렌더 ×' + K + '\n자동 저장: 탭을 숨길 때, 30초마다', { color: C.grey });
+    w.small(6, end + 2, '자동 저장: 30초마다, 그리고 앱을 뒤로 보낼 때(전투 중에는 저장하지 않는다)', { color: C.grey });
   }
   /**
    * 속도 측정(시스템 창에서 켬): 왼쪽에 1초당 화면 수·한 화면 계산 시간·그래픽 칩 이름을 띄운다.
@@ -588,11 +595,14 @@ export class UIScene extends Phaser.Scene {
 ${webgl ? 'WebGL' : '캔버스'} ${this.game.canvas.width}×${this.game.canvas.height}` + (this.gpuName ? ' · ' + this.gpuName : ''));
     a.t0 = now; a.n = a.js = a.worst = 0;
   }
-  private toastText?: Phaser.GameObjects.Text;
+  private toastBox?: Phaser.GameObjects.Container;
+  /** 잠깐 뜨는 안내 글(둥근 알약 판) */
   toast(s: string): void {
-    this.toastText?.destroy();
-    this.toastText = this.add.text(W / 2, 30, s, { ...TEXT, backgroundColor: '#000a', padding: { x: 4, y: 2 } }).setOrigin(0.5).setDepth(200);
-    this.time.delayedCall(1500, () => this.toastText?.destroy());
+    this.toastBox?.destroy();
+    const t = this.add.text(0, 0, s, TEXT).setOrigin(0.5); const bw = t.width + 18, bh = t.height + 6;
+    const c = this.add.container(W / 2, 32, [nine(this, -bw / 2, -bh / 2, bw, bh, 'sk_pill'), t]).setDepth(200).setAlpha(0);
+    this.toastBox = c; this.tweens.add({ targets: c, alpha: 1, y: 30, duration: 120 });
+    this.time.delayedCall(1600, () => { if (this.toastBox === c) { c.destroy(); this.toastBox = undefined; } });
   }
   /** 중요한 소식(함락·습격·급료·단계 상승 …)은 한 줄 띠로 지나가지 않고 화면 위에 잠깐 큼직하게 띄운다 */
   private alertBox?: Phaser.GameObjects.Container; private seenMsgs = 0;
@@ -600,10 +610,11 @@ ${webgl ? 'WebGL' : '캔버스'} ${this.game.canvas.width}×${this.game.canvas.h
     this.alertBox?.destroy();
     const red = m.kind === 'fort' || m.kind === 'warn' || m.kind === 'collector'; const gold = m.kind === 'money' || m.kind === 'talk' || m.text.startsWith('★') || m.text.startsWith('단계');
     const t = this.add.text(0, 0, m.text, { ...TEXT_SMALL, color: C.white, wordWrap: { width: 300 } });
-    const bw = t.width + 14, bh = t.height + 10;
-    const bg = this.add.rectangle(0, 0, bw, bh, 0x1a140e, 0.95).setOrigin(0).setStrokeStyle(1, red ? 0xd0584c : gold ? 0xe0b23c : 0x8a7a64);
-    t.setPosition(7, 5);
-    const c = this.add.container(Math.round((W - bw) / 2), 46, [bg, t]).setDepth(240).setAlpha(0);
+    const bw = t.width + 20, bh = t.height + 10;
+    // 둥근 판 + 왼쪽 색 띠(빨강 = 위험, 금 = 좋은 소식)
+    const bg = nine(this, 0, 0, bw, bh, 'sk_win'); const bar = this.add.rectangle(5, 4, 2, bh - 8, red ? 0xe8695c : gold ? 0xe3b341 : 0x9a8f7d).setOrigin(0);
+    t.setPosition(12, 5);
+    const c = this.add.container(Math.round((W - bw) / 2), 46, [bg, bar, t]).setDepth(240).setAlpha(0);
     this.alertBox = c;
     this.tweens.add({ targets: c, alpha: 1, y: 44, duration: 150 });
     this.time.delayedCall(3800, () => { if (this.alertBox === c) this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => { c.destroy(); if (this.alertBox === c) this.alertBox = undefined; } }); });
@@ -635,7 +646,7 @@ ${webgl ? 'WebGL' : '캔버스'} ${this.game.canvas.width}×${this.game.canvas.h
     // setColor 는 같은 색이어도 글자 그림을 새로 만들어 그래픽 칩에 다시 올린다 → 바뀔 때만(폰 버벅임 원인, 2026-11-08)
     const dueCol = due <= 1 ? C.red : C.paperDark;
     this.dueText.setText(due === 0 ? '오늘 상환일!' : '상환까지 ' + due + '일'); if (this.dueText.style.color !== dueCol) this.dueText.setColor(dueCol);
-    this.speedBtn.getAt<Phaser.GameObjects.Text>(1).setText(c.speed === 0 ? '⏸' : '▶' + c.speed);
+    this.speedBtn.getAt<Phaser.GameObjects.Text>(1).setText(c.speed === 0 ? '멈춤' : '▶' + c.speed);
     // 재정
     this.regionText.setText(g.world.regions.get(this.map.regionId)?.name ?? '');
     this.debtText.setText('부채 ' + fmt(g.ledger.debt));

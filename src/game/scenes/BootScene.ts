@@ -15,6 +15,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('sites', 'art/sites.webp', { frameWidth: 144, frameHeight: 144 }); // 손그림 거점 9종(tools/sites-paint.mjs), 설계 48×48 의 3배
     this.load.spritesheet('units', 'art/units.webp', { frameWidth: 288, frameHeight: 256 }); // 손그림 병사 35종(tools/units-paint.mjs), 7×5 칸
     this.load.json('unitsMeta', 'art/units.json'); // 칸마다 얼굴 자리·몸 키
+    this.load.spritesheet('items', 'art/items.webp', { frameWidth: 96, frameHeight: 96 }); // 상품·장비 아이콘(tools/items-paint.mjs)
+    this.load.json('itemsMeta', 'art/items.json'); // { id: 칸 번호 }
     for (const k of PORTRAIT_KEYS) this.load.image('p_' + k, 'art/portraits/' + k + '.png'); // 손그림 초상(256×320)
     this.load.on('loaderror', (f: { key: string }) => { /* 없는 초상은 네모로 대신한다 */ void f; });
   }

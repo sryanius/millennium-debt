@@ -68,7 +68,8 @@ export class MapScene extends Phaser.Scene {
       const c = this.add.container(cx, cy);
       const bg = this.add.image(0, 0, this.tagTex(REGION_COLOR[r.id] ?? C.border)).setDisplaySize(66, 13);
       const t = this.add.text(0, 0, r.name, TEXT).setOrigin(0.5);
-      c.add([bg, t]); c.setDepth(20); (c as any).regionId = r.id; (c as any).label = t;
+      const lock = this.add.image(-26, 0, 'ic_lock').setScale(1 / K).setVisible(false);
+      c.add([bg, t, lock]); c.setDepth(20); (c as any).regionId = r.id; (c as any).label = t; (c as any).lock = lock;
       bg.setInteractive({ useHandCursor: true });
       bg.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
         if (this.drag?.moved) return; ev.stopPropagation(); this.showRegion(r.id);
@@ -340,7 +341,8 @@ export class MapScene extends Phaser.Scene {
   setZoom(z: number): void {
     const cam = this.cameras.main; cam.setZoom(z); this.fling = null;
     const inv = K / z; // 표식은 화면에서 항상 같은 크기(설계 px × K)
-    for (const c of this.siteMarkers.values()) c.setScale(inv);
+    const far = z < 2.2 * K; // 세계 지도(멀리): 성이 빽빽하니 조금 작게
+    for (const c of this.siteMarkers.values()) c.setScale(far ? inv * 0.72 : inv);
     for (const c of this.squadMarkers) c.setScale(inv * 0.8);
     this.inv = inv;
     for (const c of this.regionLabels) c.setScale(inv);
@@ -439,7 +441,7 @@ export class MapScene extends Phaser.Scene {
       const fl = (c as any).flag; if ((c as any).sprite) (fl as Phaser.GameObjects.Image).setFrame(i === g.selected ? ICON.flagGold : ICON.flagBlue); else (fl as Phaser.GameObjects.Rectangle).setFillStyle(i === g.selected ? C.flagSel : C.flag);
     });
     // 막힌 지역은 세계 지도에서 흐리게 + 자물쇠
-    for (const c of this.regionLabels) { const rid = (c as any).regionId as string; const locked = g.blocked.has(rid); const t = (c as any).label as Phaser.GameObjects.Text; const want = (locked ? '🔒 ' : '') + (g.world.regions.get(rid)?.name ?? ''); if (t.text !== want) { t.setText(want); c.setAlpha(locked ? 0.55 : 1); } }
+    for (const c of this.regionLabels) { const rid = (c as any).regionId as string; const locked = g.blocked.has(rid); const t = (c as any).label as Phaser.GameObjects.Text; const lk = (c as any).lock as Phaser.GameObjects.Image; if (lk.visible !== locked) { lk.setVisible(locked); c.setAlpha(locked ? 0.6 : 1); t.setX(locked ? 5 : 0); } }
     // 점령지 깃발
     for (const [id, f] of this.heldFlags) { const held = g.enemyHeld.has(id); if (f.on !== held) f.m.setOn(f, held); }
     // 적 무리(도적단) 빨간 깃발

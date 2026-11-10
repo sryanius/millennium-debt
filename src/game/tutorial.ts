@@ -4,6 +4,7 @@ import { fmt } from '../core/game';
 import { START_SITE } from '../core/game';
 import { C, H, K, TEXT_SMALL, W } from './theme';
 import { makeButton } from './Window';
+import { nine } from './skin';
 import type { UIScene } from './scenes/UIScene';
 
 /**
@@ -37,6 +38,7 @@ export class Tutorial {
   private skipBtn: Phaser.GameObjects.Container;
   private arrow: Phaser.GameObjects.Graphics;
   private ring: Phaser.GameObjects.Graphics;
+  private frame!: Phaser.GameObjects.NineSlice;
   private shown = -2;
   private enteredAt = 0;
   /** 단계 시작 때 대원 수(고용했는지 보려고) */
@@ -47,11 +49,12 @@ export class Tutorial {
   constructor(readonly ui: UIScene, left: number, right: number) {
     this.x0 = left; this.bw = right - left;
     this.box = ui.add.container(this.x0, 2).setDepth(250);
-    this.bg = ui.add.rectangle(0, 0, this.bw, 40, 0x1a140e, 0.96).setOrigin(0).setStrokeStyle(1, 0xe0b23c);
+    this.frame = nine(ui, 0, 0, this.bw, 40, 'sk_win'); // 둥근 판(금빛 윗선)
+    this.bg = ui.add.rectangle(0, 0, this.bw, 40, 0x1a140e, 0).setOrigin(0); this.bg.setFillStyle(); // 누르기만 받는 판
     this.bg.setInteractive(); this.bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     this.label = ui.add.text(5, 3, '', { ...TEXT_SMALL, color: C.white, wordWrap: { width: this.bw - 62 }, lineSpacing: 1 });
     this.skipBtn = makeButton(ui, this.bw - 55, 2, '건너뛰기', () => this.finish(), { w: 52, h: 16, small: true, color: 0x3a3028 });
-    this.box.add([this.bg, this.label, this.skipBtn]);
+    this.box.add([this.frame, this.bg, this.label, this.skipBtn]);
     this.arrow = ui.add.graphics().setDepth(260);
     this.ring = ui.add.graphics().setDepth(259);
   }
@@ -104,7 +107,7 @@ export class Tutorial {
       this.label.setText(st.text(this));
       this.nextBtn?.destroy(); this.nextBtn = null;
       if (st.next) { this.nextBtn = makeButton(this.ui, this.bw - 55, 22, st.next, () => this.go(this.step + 1 >= STEPS.length ? TUTORIAL_DONE : this.step + 1), { w: 52, h: 16, small: true, color: 0x6a5020 }); this.box.add(this.nextBtn); }
-      const h = Math.max(40, this.label.height + 7); this.bg.height = h; this.bg.setSize(this.bw, h);
+      const h = Math.max(40, this.label.height + 7); this.bg.height = h; this.bg.setSize(this.bw, h); this.frame.setSize(this.bw * K, h * K);
     } else {
       const t = st.text(this); if (t !== this.label.text) this.label.setText(t); // 목적지 이름처럼 바뀌는 글
     }
@@ -195,7 +198,7 @@ const STEPS: Step[] = [
     enter: t => { t.focused = false; },
   },
   { // 6
-    text: () => '출발! 이동하는 동안 시간이 흘러요. 오른쪽 위 ▶ 단추를 누를 때마다 빨라지고, 한 바퀴 돌면 멈춰요(⏸).',
+    text: () => '출발! 이동하는 동안 시간이 흘러요. 오른쪽 위 ▶ 단추를 누를 때마다 빨라지고, 한 바퀴 돌면 멈춰요(«멈춤»).',
     target: t => t.ui.speedBtnAt,
     next: '다음',
   },

@@ -105,3 +105,36 @@ export function wfQwenEdit({ image, instruction, seed = 1001 }) {
     16: { class_type: 'SaveImage', inputs: { images: ['15', 0], filename_prefix: 'mercenary/qe' } },
   };
 }
+
+/** 워크플로를 돌리고 첫 출력 소리 파일(Buffer)을 돌려준다(SaveAudioMP3 등) */
+export async function runAudio(wf) {
+  const { prompt_id } = await req('/prompt', { prompt: wf, client_id: 'mercenary' });
+  for (;;) {
+    await new Promise(r => setTimeout(r, 500));
+    const h = await req('/history/' + prompt_id); const e = h?.[prompt_id]; if (!e) continue;
+    if (e.status?.status_str === 'error') throw new Error(JSON.stringify(e.status.messages).slice(0, 1500));
+    if (!e.status?.completed) continue;
+    for (const n of Object.values(e.outputs)) for (const a of n.audio ?? []) {
+      const q = new URLSearchParams({ filename: a.filename, subfolder: a.subfolder, type: a.type });
+      const r = await fetch(BASE + '/view?' + q); return Buffer.from(await r.arrayBuffer());
+    }
+    throw new Error('출력 소리 없음');
+  }
+}
+
+/**
+ * ACE-Step 1.5 turbo(한 파일 체크포인트, models/checkpoints/ace_step_1.5_turbo_aio.safetensors — 2026-11-10 사용자 허락으로 받음):
+ * 글귀(tags)로 연주곡을 만든다. 가사 자리에 [Instrumental] 을 넣으면 노래 없는 곡.
+ */
+export function wfAceStep({ tags, seconds = 60, bpm = 100, keyscale = 'D minor', seed = 1, lyrics = '[Instrumental]', quality = '128k' }) {
+  return {
+    1: { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: 'ace_step_1.5_turbo_aio.safetensors' } },
+    2: { class_type: 'TextEncodeAceStepAudio1.5', inputs: { clip: ['1', 1], tags, lyrics, seed, bpm, duration: seconds, timesignature: '4', language: 'en', keyscale, generate_audio_codes: true, cfg_scale: 2.0, temperature: 0.85, top_p: 0.9, top_k: 0, min_p: 0 } },
+    3: { class_type: 'ConditioningZeroOut', inputs: { conditioning: ['2', 0] } },
+    4: { class_type: 'EmptyAceStep1.5LatentAudio', inputs: { seconds, batch_size: 1 } },
+    5: { class_type: 'ModelSamplingAuraFlow', inputs: { model: ['1', 0], shift: 3.0 } },
+    6: { class_type: 'KSampler', inputs: { model: ['5', 0], positive: ['2', 0], negative: ['3', 0], latent_image: ['4', 0], seed, steps: 8, cfg: 1.0, sampler_name: 'euler', scheduler: 'simple', denoise: 1.0 } },
+    7: { class_type: 'VAEDecodeAudio', inputs: { samples: ['6', 0], vae: ['1', 2] } },
+    8: { class_type: 'SaveAudioMP3', inputs: { audio: ['7', 0], filename_prefix: 'mercenary/music', quality } },
+  };
+}

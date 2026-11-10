@@ -6,7 +6,7 @@ import { FORMATIONS, FORMATION_BY_ID, STANCE_LABEL, ATTACK_MODE_LABEL } from '..
 import { fmt, JOB_BY_ID } from '../core/game';
 import { MAX_MEMBERS, attackOf, autoArrange, defenseOf, expToNext, isRanged, levelOf, type Person } from '../core/squad';
 import { FULL_W, type Window } from './Window';
-import { C } from './theme';
+import { C, unitFrame } from './theme';
 import type { UIScene } from './scenes/UIScene';
 
 /** 2단계 창들(계약소·상점·병원·군사 게시판·부대원/병기 편성·호위대 집행관). UIScene 에서 호출. */
@@ -85,8 +85,9 @@ export function openShop(ui: UIScene, siteId: string, kind: 'weapon' | 'armor' |
       const val = (it as Weapon).attack ?? (it as Armor).defense ?? (it as Potion).heal ?? (it as Tool).bonus;
       const ranged = (it as Weapon).ranged; const skill = (it as Tool).skill;
       w.rect(4, y, 300, ROWH - 2, C.panelLight, (off + k) % 2 === 0 ? 0.45 : 0.25);
-      w.small(8, y + 1, it.name + '  ' + it.tier + '단계');
-      w.small(8, y + 11, kind === 'weapon' ? (ranged ? '사격' : '백병') : kind === 'tool' ? ({ t: '상업 T', p: '공연 P', b: '건축 B' } as const)[skill] : kind === 'armor' ? '갑옷' : '회복약', { color: C.paperDark });
+      w.item(6, y + 1, 20, it.id);
+      w.small(30, y + 1, it.name + '  ' + it.tier + '단계');
+      w.small(30, y + 11, kind === 'weapon' ? (ranged ? '사격' : '백병') : kind === 'tool' ? ({ t: '상업 T', p: '공연 P', b: '건축 B' } as const)[skill] : kind === 'armor' ? '갑옷' : '회복약', { color: C.paperDark });
       w.small(150, y + 6, '+' + val); w.small(186, y + 6, fmt(it.price) + '골', { color: C.gold });
       w.button(250, y + 1, '산다', () => { const r = g.buyItem(g.selected, p.id, it.id); if (!r.ok) ui.toast(r.reason ?? ''); render(); }, { w: 52, h: 20, disabled: g.ledger.cash < it.price });
     });
@@ -105,14 +106,21 @@ export function openShop(ui: UIScene, siteId: string, kind: 'weapon' | 'armor' |
 
 /** 병원 */
 export function openHospital(ui: UIScene, siteId: string): void {
-  const w = ui.win(320, 170, ui.g.world.site(siteId).name + ' 병원(사원)');
+  const w = ui.win(372, 196, ui.g.world.site(siteId).name + ' 병원(사원)');
   const render = () => {
     w.clearBody(); const g = ui.g; const sq = g.squad; const cost = g.hospitalCost(g.selected);
     w.portrait(6, 4, 36, 44, 'healer', '치유사');
     w.small(48, 4, cost > 0 ? '"다친 분들이군요. 전부 돌봐 드리면 ' + fmt(cost) + '골입니다."' : '"모두 건강합니다. 또 오십시오."', { color: C.paperDark, wordWrap: { width: 260 } });
-    sq.people.slice(0, 9).forEach((p, i) => w.small(6 + (i % 3) * 104, 52 + Math.floor(i / 3) * 12, shortName(p.name, 3) + ' ' + p.stats.hp + '/' + p.stats.maxHp + ' 피' + p.stats.f, { color: p.stats.hp < p.stats.maxHp / 2 ? C.red : C.paper }));
+    sq.people.slice(0, 9).forEach((p, i) => {
+      const x = 6 + (i % 3) * 119, y = 52 + Math.floor(i / 3) * 26; const r = p.stats.hp / p.stats.maxHp; const hurt = r < 0.5;
+      w.card(x, y, 115, 23, hurt ? 'red' : ''); w.avatar(x + 3, y + 3, 17, p.id === sq.leader.id ? { key: sq.id } : { frame: unitFrame(p.job, 'ally') });
+      w.small(x + 24, y + 1.5, shortName(p.name, 5), { fontStyle: '700', color: C.white });
+      w.small(x + 111, y + 1.5, '피로 ' + p.stats.f, { color: p.stats.f >= 50 ? '#ffb4a6' : C.grey }).setOrigin(1, 0);
+      w.bar(x + 24, y + 14, 52, 4.5, r, r > 0.5 ? 0x7fd05a : r > 0.25 ? 0xe0c050 : 0xe8695c);
+      w.small(x + 111, y + 11, p.stats.hp + '/' + p.stats.maxHp, { color: hurt ? '#ffb4a6' : C.paperDark }).setOrigin(1, 0);
+    });
     w.button(6, w.bodyH - 30, '치료 (' + fmt(cost) + '골)', () => { if (!g.heal(g.selected)) ui.toast('돈 부족'); render(); }, { w: 130, h: 24, disabled: cost <= 0 || g.ledger.cash < cost });
-    w.small(144, w.bodyH - 30, 'HP 1당 ' + BALANCE.hospitalPerHp + '골, 피로 1당 ' + BALANCE.hospitalPerFatigue + '골. 성에서 쉬면 조금씩 낫는다.', { color: C.grey, wordWrap: { width: 166 } });
+    w.small(144, w.bodyH - 30, 'HP 1당 ' + BALANCE.hospitalPerHp + '골, 피로 1당 ' + BALANCE.hospitalPerFatigue + '골. 성에서 쉬면 조금씩 낫는다.', { color: C.grey, wordWrap: { width: 218 } });
   };
   render();
 }

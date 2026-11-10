@@ -179,6 +179,8 @@ export class BattleScene extends Phaser.Scene {
   }
   /** 전장 좌표 → 화면. 뒤쪽은 가로도 좁아져 땅이 멀어지는 느낌(사다리꼴) */
   private toScreen(u: BattleUnit): { x: number; y: number } { const k = 0.84 + 0.3 * this.depthOf(u); return { x: this.cx + u.x * this.sx * k, y: this.cy + u.y * this.sy }; }
+  /** 화면에 그리는 자리(벌려 선 만큼 더한 것) */
+  private posOf(u: BattleUnit): { x: number; y: number } { const d = this.dots.get(u.id); return d ? { x: d.bx + d.sepX, y: d.by + d.sepY } : this.toScreen(u); }
   private makeDot(u: BattleUnit): void {
     const c = this.add.container(0, 0);
     const ally = u.side === 'ally';
@@ -200,7 +202,7 @@ export class BattleScene extends Phaser.Scene {
     else body.setInteractive(new Phaser.Geom.Rectangle(UNIT_FW / 2 - 52, UNIT_FH * UNIT_FOOT - meta.h - 4, 104, meta.h + 6), Phaser.Geom.Rectangle.Contains);
     body.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     body.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (isTap(p) && this.battle && !this.battle.result && !this.popup) this.openUnit(u); });
-    this.dots.set(u.id, { c, body, bar, barBg, mark, bw, shadow, ring, tint, bodyH: u.wall ? 46 * F : meta.h * UNIT_SCALE, ph: Math.random() * 6.28, px: u.x, py: u.y, prevFlash: u.flash, prevHit: u.hitFlash, prevHp: u.hp, flashUntil: 0, deadAt: 0, walk: 0 });
+    this.dots.set(u.id, { c, body, bar, barBg, mark, bw, shadow, ring, tint, bodyH: u.wall ? 46 * F : meta.h * UNIT_SCALE, ph: Math.random() * 6.28, bx: 0, by: 0, sepX: 0, sepY: 0, fx: 0, fy: 0, px: u.x, py: u.y, prevFlash: u.flash, prevHit: u.hitFlash, prevHp: u.hp, flashUntil: 0, deadAt: 0, walk: 0 });
   }
 
   // ───── 효과 ─────
@@ -274,10 +276,13 @@ export class BattleScene extends Phaser.Scene {
   }
   /** 대원 정보 팝업(원작 확인: 이름·HP·능력치 + 후퇴. 적도 클릭 가능) */
   private openUnit(u: BattleUnit): void {
-    const w = this.openPopup(230, 120, u.name + ' (' + u.job + ')');
-    w.text(6, 4, 'HP ' + Math.max(0, Math.round(u.hp)) + '/' + u.maxHp + '   공격 ' + u.atk + '   방어 ' + u.def);
-    w.small(6, 20, (u.range > 0 ? '사격 사거리 ' + u.range : '백병') + '   피로 ' + u.fatigue + '   회복약 ' + u.potions + '   상태 ' + ({ fight: '교전', retreat: '후퇴 중', fled: '이탈', dead: '전사' } as const)[u.state], { color: C.paperDark });
-    if (u.person) { const s = u.person.stats; w.small(6, 32, levelOf(s.e) + '단계(경험 ' + s.e + ') · 상업 ' + s.t + ' · 공연 ' + s.p + ' · 건축 ' + s.b, { color: C.grey }); }
+    const w = this.openPopup(270, 126, u.name + ' (' + u.job + ')');
+    if (!u.wall) { w.card(6, 4, 38, 38, u.side === 'ally' ? (u.isLeader ? 'gold' : '') : 'red'); w.avatar(8, 6, 34, u.isLeader ? { key: this.battle!.squad.id, frame: this.frameOf(u) } : { frame: this.frameOf(u) }); }
+    const r = Math.max(0, u.hp / u.maxHp); const X = u.wall ? 6 : 50;
+    w.text(X, 3, '체력 ' + Math.max(0, Math.round(u.hp)) + '/' + u.maxHp, { fontStyle: '800', color: C.white }); w.bar(X + 78, 9, 110, 5, r, u.side === 'enemy' ? 0xe8695c : r > 0.5 ? 0x7fd05a : r > 0.25 ? 0xe0c050 : 0xe8695c);
+    w.small(X, 19, '공격 ' + u.atk + '   방어 ' + u.def + '   피로 ' + u.fatigue + '   회복약 ' + u.potions, { color: C.paper });
+    w.small(X, 31, (u.range > 0 ? '사격 사거리 ' + u.range : '백병') + '   상태 ' + ({ fight: '교전', retreat: '후퇴 중', fled: '이탈', dead: '전사' } as const)[u.state], { color: C.paperDark });
+    if (u.person) { const s = u.person.stats; w.small(6, 48, levelOf(s.e) + '단계(경험 ' + s.e + ') · 상업 ' + s.t + ' · 공연 ' + s.p + ' · 건축 ' + s.b, { color: C.grey }); }
     if (u.side === 'ally' && u.state === 'fight') w.button(6, w.bodyH - 30, '후퇴', () => { this.battle!.retreatUnit(u.id); this.closePopup(); }, { w: 70, h: 24, color: 0x5a3a2a });
     w.button(w.bw - 96, w.bodyH - 30, '전투재개', () => this.closePopup(), { w: 84, h: 24 });
   }
@@ -304,15 +309,26 @@ export class BattleScene extends Phaser.Scene {
   update(_t: number, delta: number): void {
     const b = this.battle; if (!b) return;
     const dt = Math.min(0.1, delta / 1000); this.now += dt; if (!b.paused && !b.result) this.elapsed += dt * (this.g.clock.speed || 1);
+    // 겹쳐 선 병사를 화면에서만 살짝 벌린다(싸움 계산은 그대로). 세로는 조금만 달라도 덜 겹쳐 보이니 가로 위주로 민다
+    for (const u of b.units) { const d = this.dots.get(u.id)!; const p0 = this.toScreen(u); d.bx = p0.x; d.by = p0.y; d.fx = 0; d.fy = 0; }
+    const live = b.units.filter(u => !u.wall && u.state === 'fight'); const MIN = 23 * F;
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      const a = this.dots.get(live[i].id)!, q = this.dots.get(live[j].id)!;
+      const dx = (q.bx + q.sepX) - (a.bx + a.sepX), dy = ((q.by + q.sepY) - (a.by + a.sepY)) * 2.4; const dist = Math.hypot(dx, dy);
+      if (dist >= MIN) continue;
+      const f = (MIN - dist) * 0.5; const nx = dist > 0.01 ? dx / dist : (i % 2 ? 1 : -1), ny = dist > 0.01 ? dy / dist / 2.4 : 0;
+      a.fx -= nx * f; a.fy -= ny * f; q.fx += nx * f; q.fy += ny * f;
+    }
+    for (const d of this.dots.values()) { d.sepX = Phaser.Math.Clamp((d.sepX + d.fx * 0.4) * 0.94, -30 * F, 30 * F); d.sepY = Phaser.Math.Clamp((d.sepY + d.fy * 0.4) * 0.94, -10 * F, 10 * F); }
     for (const u of b.units) {
-      const d = this.dots.get(u.id)!; const c = d.c; const p = this.toScreen(u);
+      const d = this.dots.get(u.id)!; const c = d.c; const p = this.posOf(u);
       c.setVisible(u.state !== 'fled');
       // 걷기: 자리가 바뀌었으면 위아래로 까딱
       const moved = Math.abs(u.x - d.px) + Math.abs(u.y - d.py) > 0.01; d.px = u.x; d.py = u.y;
       d.walk = moved ? d.walk + dt : 0;
       let ox = 0, oy = moved && !u.wall ? -Math.abs(Math.sin(d.walk * 14)) * 2 * F : 0;
       // 공격: 상대 쪽으로 몸을 내지른다(처음 0.18초)
-      if (u.flash < 0.18 && u.targetId && !u.wall) { const t = b.unit(u.targetId); if (t) { const q = this.toScreen(t); const len = Math.hypot(q.x - p.x, q.y - p.y) || 1; const e = 1 - u.flash / 0.18; const k = (u.range > 0 ? 2.5 : 8) * F * e * e; ox += (q.x - p.x) / len * k; oy += (q.y - p.y) / len * k * 0.5; } }
+      if (u.flash < 0.18 && u.targetId && !u.wall) { const t = b.unit(u.targetId); if (t) { const q = this.posOf(t); const len = Math.hypot(q.x - p.x, q.y - p.y) || 1; const e = 1 - u.flash / 0.18; const k = (u.range > 0 ? 2.5 : 8) * F * e * e; ox += (q.x - p.x) / len * k; oy += (q.y - p.y) / len * k * 0.5; } }
       // 맞음: 뒤로 밀리며 흔들
       if (u.hitFlash < 0.18 && !u.wall) ox += Math.sin(u.hitFlash * 70) * 2.2 * F * (1 - u.hitFlash / 0.18);
       c.setPosition(p.x + ox, p.y + oy);
@@ -335,7 +351,7 @@ export class BattleScene extends Phaser.Scene {
       if (u.flash < d.prevFlash && u.targetId) {
         const t = b.unit(u.targetId);
         if (t) {
-          const q = this.toScreen(t); const td = this.dots.get(t.id); const th = (td?.bodyH ?? 40) * (t.wall ? 1 : this.persp(t));
+          const q = this.posOf(t); const td = this.dots.get(t.id); const th = (td?.bodyH ?? 40) * (t.wall ? 1 : this.persp(t));
           if (u.range > 0) {
             const magic = /마법|사제|mage/.test(u.job);
             const img = this.add.image(p.x, p.y - top * 0.6, magic ? 'fx_orb' : 'fx_arrow').setScale(FX_S * (magic ? 1.5 : 1.1) * F).setOrigin(magic ? 0.5 : 0.9, 0.5).setDepth(8); if (magic) img.setBlendMode(Phaser.BlendModes.ADD);
@@ -387,7 +403,7 @@ export class BattleScene extends Phaser.Scene {
 }
 
 /** 전장 위 병사 하나의 그림과 움직임 상태 */
-interface Dot { c: Phaser.GameObjects.Container; body: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; bar: Phaser.GameObjects.Rectangle; barBg: Phaser.GameObjects.Rectangle; mark: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image | null; tint: number; bodyH: number; ph: number; bw: number; px: number; py: number; prevFlash: number; prevHit: number; prevHp: number; flashUntil: number; deadAt: number; walk: number }
+interface Dot { c: Phaser.GameObjects.Container; body: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle; bar: Phaser.GameObjects.Rectangle; barBg: Phaser.GameObjects.Rectangle; mark: Phaser.GameObjects.Text; shadow: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image | null; tint: number; bodyH: number; ph: number; bx: number; by: number; sepX: number; sepY: number; fx: number; fy: number; bw: number; px: number; py: number; prevFlash: number; prevHit: number; prevHp: number; flashUntil: number; deadAt: number; walk: number }
 /** 아래 판의 대원 카드 */
 interface Card { u: BattleUnit; bg: Phaser.GameObjects.NineSlice; bar: Phaser.GameObjects.Rectangle; bw: number; hpText: Phaser.GameObjects.Text | null; objs: Phaser.GameObjects.GameObject[]; key: string }
 
