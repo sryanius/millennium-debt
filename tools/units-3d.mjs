@@ -174,6 +174,7 @@ if (cmd === 'ref') {
   }
   if (process.argv.includes('--free')) await free();
 } else if (cmd === 'pack') {
+  console.log('※ pack 은 뼈대 없는 파일을 쓴다 — 끝나면 node mercenary/tools/rig.mjs build 로 뼈대를 다시 넣을 것');
   // 면은 줄이지 않는다(줄이면 그림 조각 경계가 어긋나 얼룩진다 — 베르단에서 겪음). 그림만 webp 로, 좌표는 meshopt 로 압축
   const req2 = (await import('node:module')).createRequire(path.join(ROOT, 'verdan/package.json'));   // 묶는 도구는 베르단 쪽에 깔린 것을 빌려 쓴다
   const imp = (n) => import('file:///' + req2.resolve(n).replace(/\\/g, '/'));

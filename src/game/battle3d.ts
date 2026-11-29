@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneRigged } from 'three/addons/utils/SkeletonUtils.js';
+import { poseRig, type Pose, type RigInfo } from './rigPose';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 /**
@@ -18,7 +20,7 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const eOut = (t: number) => 1 - (1 - t) * (1 - t), eIn = (t: number) => t * t, eIO = (t: number) => t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
 
 /** 모델 정보(public/art/models/units3d.json): h = 모델 전체 높이(무기 끝까지, m), top = 머리 꼭대기(m), yaw = 앞을 보게 돌릴 각도(도), r = 몸 둘레 반지름(m) */
-export interface KindInfo { h: number; top: number; yaw?: number; r?: number }
+export interface KindInfo { h: number; top: number; yaw?: number; r?: number; /** 뼈대가 든 모델이면(팔다리가 따로 움직인다) 그 정보 — tools/rig.mjs 가 units3d.json 에 적는다 */ rig?: RigInfo }
 export type Act = 'melee' | 'bow' | 'cast';
 export interface UnitSpec { id: string; kind: string; side: 'ally' | 'enemy'; act: Act; leader?: boolean; wall?: boolean }
 export interface ScreenPos { x: number; y: number; top: number; h: number; on: boolean }
@@ -71,8 +73,12 @@ const KEEP = 14;
 
 function prepModel(scene: THREE.Object3D): THREE.Group {
   const holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); inner.add(scene); scene.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(scene), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()); const k = 1 / Math.max(0.001, size.y);
-  inner.scale.setScalar(k); inner.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+  const rigged = !!scene.getObjectByProperty('isSkinnedMesh', true);
+  if (!rigged) { // 뼈대가 든 모델은 도구가 이미 «발 원점 · 높이 1 · 몸 가운데»로 맞춰 놓았다
+    const box = new THREE.Box3().setFromObject(scene), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()); const k = 1 / Math.max(0.001, size.y);
+    inner.scale.setScalar(k); inner.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+  }
+  holder.userData.rigged = rigged;
   scene.traverse(o => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;
     const map = (m.material as THREE.MeshStandardMaterial).map ?? null;
@@ -107,8 +113,14 @@ class Unit3 {
     this.r = info.r ?? 0.45;
     this.pivot.rotation.order = 'YXZ'; this.root.add(this.pivot);
     if (model) {
-      const m = model.clone(true); m.scale.setScalar(info.h); m.rotation.y = (info.yaw ?? 0) * D2R;
-      m.traverse(o => { const me = o as THREE.Mesh; if (!me.isMesh) return; const mt = (me.material as THREE.MeshStandardMaterial).clone(); me.material = mt; this.mats.push(mt); me.castShadow = true; });
+      const rigged = !!model.userData.rigged && !!info.rig;
+      const m = rigged ? cloneRigged(model) as THREE.Group : model.clone(true); m.scale.setScalar(info.h); m.rotation.y = (info.yaw ?? 0) * D2R;
+      m.traverse(o => {
+        if (rigged && (o as THREE.Bone).isBone) this.bones.set(o.name, o as THREE.Bone);
+        const me = o as THREE.Mesh; if (!me.isMesh) return; const mt = (me.material as THREE.MeshStandardMaterial).clone(); me.material = mt; this.mats.push(mt); me.castShadow = true;
+        if (rigged) me.frustumCulled = false; // 팔다리가 움직이면 처음 상자 밖으로 나간다
+      });
+      if (rigged) this.rig = info.rig!;
       this.pivot.add(m);
     }
     const blob = new THREE.Mesh(blobGeo, blobMat); blob.scale.setScalar(this.r * 2.6); blob.position.y = 0.02; blob.renderOrder = 1; this.root.add(blob); this.blob = blob;
@@ -116,6 +128,8 @@ class Unit3 {
     this.yaw = this.restYaw();
   }
   blob: THREE.Mesh; ring: THREE.Mesh | null = null;
+  /** 뼈대가 든 모델이면 뼈들과 그 정보(없으면 통짜로 움직인다) */
+  bones = new Map<string, THREE.Bone>(); rig: RigInfo | null = null; private pose: Pose = {}; private walkK = 0; private actLen = 1; private actKind: Act | null = null;
   /** 싸우는 쪽(+x 또는 −x)을 보되 카메라 쪽으로 조금 돌려 세운다 */
   restYaw(): number { return this.dir * 66 * D2R; }
   update(t: number, dt: number): void {
@@ -128,9 +142,10 @@ class Unit3 {
       for (const m of this.mats) { if (fade > 0 && !m.transparent) { m.transparent = true; m.needsUpdate = true; } m.opacity = 1 - fade; }
       this.blob.visible = fade < 0.5; if (this.ring) this.ring.visible = false;
       if (fade >= 1) this.gone = true;
-    } else if (this.walking) { this.walkT += dt; const w = this.walkT * 9.5 + this.ph; bob = Math.abs(Math.sin(w)) * 0.06; roll = Math.sin(w) * 0.05; lean = 0.11; }
-    else { this.walkT = 0; lean = Math.sin(t * 1.6 + this.ph) * 0.012; roll = Math.sin(t * 1.1 + this.ph) * 0.008; }
+    } else if (this.walking) { this.walkT += dt; const w = this.walkT * 9.5 + this.ph; bob = Math.abs(Math.sin(w)) * 0.06; roll = Math.sin(w) * 0.05; lean = 0.11; if (this.rig) { bob *= 0.55; roll *= 0.35; lean = 0.05; } }
+    else { if (!this.rig) this.walkT = 0; lean = Math.sin(t * 1.6 + this.ph) * 0.012; roll = Math.sin(t * 1.1 + this.ph) * 0.008; }
     // 공격 몸짓은 «맞는 순간»에 시작된다(싸움 계산이 피해를 준 바로 그때 알려 온다) → 곧장 내지르고 천천히 돌아온다
+    this.actKind = dead ? null : this.act; this.actLen = this.act === 'melee' ? 0.46 : this.act === 'bow' ? 0.5 : 0.7;
     if (!dead && this.act === 'melee') {
       const u = this.at / 0.46;
       if (u < 0.2) { const e = eOut(u / 0.2); lunge = 0.62 * e; lean = 0.34 * e; twist = 0.6 * e; bob += 0.04 * e; }
@@ -146,6 +161,13 @@ class Unit3 {
       else this.act = null;
     }
     if (!dead && this.hitT < 0.32) { const k = 1 - this.hitT / 0.32; lunge -= 0.24 * k * k; lean -= 0.2 * k; roll += 0.06 * k * Math.sin(this.hitT * 60); }
+    if (this.rig) {
+      // 팔다리가 따로 움직이니 몸 전체를 기울이는 것은 조금만
+      if (!dead) { lean *= 0.4; twist *= 0.35; lunge *= 0.6; }
+      this.walkK += ((this.walking && !dead ? 1 : 0) - this.walkK) * (1 - Math.exp(-dt * 12));
+      const p = poseRig(this.rig, { t, ph: this.ph, walk: this.walkK, walkT: this.walkT * 9.5 + this.ph, act: this.actKind, u: this.actKind ? this.at / this.actLen : 0, hit: !dead && this.hitT < 0.32 ? 1 - this.hitT / 0.32 : 0, dead: dead ? clamp(this.deadT / 0.6, 0, 1) : 0 }, this.pose);
+      for (const [name, b] of this.bones) { const v = p[name]; if (v) b.rotation.set(v[0] * D2R, v[1] * D2R, v[2] * D2R); }
+    }
     // 맞는 순간 하얗게 번쩍
     const fl = this.flashT < 0.09 ? 1 - this.flashT / 0.09 : 0;
     for (const m of this.mats) m.emissive.setScalar(fl * 0.2);

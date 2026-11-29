@@ -78,7 +78,7 @@ npm run build      # dist/  — main 에 올리면 GitHub Actions 가 Pages 로 
 ## 7단계(모바일) 현재
 PWA manifest·서비스 워커(배포 빌드에서만)·아이콘(임시 도트), 가로 고정 시도, 기기 픽셀 기준 정수 배율, 자동 저장.
 
-**안드로이드 APK** (2026-11-08): `bash tools/build-apk.sh` → `dist-apk/millennium-debt.apk` (약 31MB — 병사 3D 모델 포함).
+**안드로이드 APK** (2026-11-08): `bash tools/build-apk.sh` → `dist-apk/millennium-debt.apk` (약 36MB — 뼈대 든 병사 3D 모델 포함).
 - 그레이들 없이 안드로이드 SDK 도구(aapt2·d8·zipalign·apksigner)만 쓴다. 필요: JDK 17, SDK `platforms;android-35`·`build-tools;35.0.0`(`%LOCALAPPDATA%/Android/Sdk`).
 - `android/` 는 WebView 껍데기. 웹 빌드를 앱 안 `assets/web` 에 넣고 `https://appassets.androidplatform.net/` 주소로 가로채 돌려준다(가로·전체 화면·화면 꺼짐 막음, 뒤로 가기는 게임을 끄지 않고 내림).
 - 앱이 뒤로 가면 바로 저장한다. 게임 콘솔 글은 logcat 꼬리표 `MDGame` 으로 나온다.
@@ -91,8 +91,13 @@ PWA manifest·서비스 워커(배포 빌드에서만)·아이콘(임시 도트)
 ## 그래픽
 어둡고 묵직한 사실풍 한 가지 그림체(2026-11-29). 그림은 전부 로컬 ComfyUI(Z-Image-Turbo, 3D 는 TRELLIS.2)로 뽑는다.
 
-- **병사 35종 = 3D 모델**: `tools/units-3d.mjs` — `ref`(기준 그림) → `3d`(모델, 면 2만 4천) → `cut`(배경 빼기) → `sheet`(2D 그림판 `art/units.webp` + 얼굴 자리 `units.json` + 모델 정보 `models/units3d.json`) → `pack`(`art/models/<키>.glb`, 개당 약 0.4MB). 키와 순서는 `src/game/theme.ts` 의 `UNIT_FRAME`.
-- **전투 = 3D 전장**(`src/game/battle3d.ts`, three.js): 게임 캔버스 바로 뒤에 캔버스를 하나 더 깔고 병사·바닥·먼 풍경을 그린다. 싸움 계산은 그대로(`src/core/battle.ts`)이고, 체력 막대·숫자·베는 빛은 2D 로 위에 얹는다. 모델은 통짜(뼈대 없음)라 몸 전체로 움직인다. 3D 를 못 켜는 기기나 주소에 `?2d` 를 붙이면 2D 그림판으로 싸운다.
+- **병사 35종 = 3D 모델**: `tools/units-3d.mjs` — `ref`(기준 그림) → `3d`(모델, 면 2만 4천) → `cut`(배경 빼기) → `sheet`(2D 그림판 `art/units.webp` + 얼굴 자리 `units.json` + 모델 정보 `models/units3d.json`) → `pack`(`art/models/<키>.glb`) → **`node tools/rig.mjs build`(뼈대 넣기, 개당 약 0.5MB)**. 키와 순서는 `src/game/theme.ts` 의 `UNIT_FRAME`.
+- **전투 = 3D 전장**(`src/game/battle3d.ts`, three.js): 게임 캔버스 바로 뒤에 캔버스를 하나 더 깔고 병사·바닥·먼 풍경을 그린다. 싸움 계산은 그대로(`src/core/battle.ts`)이고, 체력 막대·숫자·베는 빛은 2D 로 위에 얹는다. 3D 를 못 켜는 기기나 주소에 `?2d` 를 붙이면 2D 그림판으로 싸운다.
+- **팔다리가 움직이는 병사**(2026-11-29): 모델마다 뼈대를 넣었다(사람 꼴 13개 뼈 — 엉덩이·가슴·머리·팔 둘(위·아래)·손에 든 것 둘·다리 둘(위·아래), 말 탄 병사는 말 다리 넷·말 목이 더 있다).
+  - `tools/rig.mjs` `view`(격자와 함께 앞·옆 그림) → `tools/rig-hints.mjs`(그림에서 읽은 어깨·팔꿈치·손·무기 자리) → `build`(살 붙이기 + 그림 webp + meshopt 압축, `units3d.json` 에 `rig` 정보). `build --dry` 는 확인 그림(`tools/.cache/u3d/rig/dbg_<키>.jpg`)만.
+  - 살 붙이기(`tools/rig-bind.mjs`): 모델을 작은 상자로 채우고 뼈마다 «살 속으로 이어진 길»의 거리로 붙인다. 손에 든 것은 통째로 그 뼈를 따라가고, 칼끝이 장화에 붙어 나온 것처럼 몸과 붙어 버린 자리는 잘라 뗀다. 넓적한 큰 면은 먼저 잘게 나눈다. AI 모델을 새로 받지 않는다.
+  - 몸짓(`src/game/rigPose.ts`): 걷기(두 다리·팔), 치기(칼은 팔을 내뻗고 세워 든 창은 앞으로 눕힌다), 활쏘기·돌팔매, 주문, 맞음, 쓰러질 때 풀리는 팔다리. 도구의 확인 그림도 같은 식을 쓴다. 가슴에 붙여 든 악기·쇠뇌·책은 팔 뼈 없이 몸통으로 움직인다.
+  - `units-3d.mjs pack` 을 다시 돌리면 뼈대가 빠진 파일로 덮이니 뒤에 `rig.mjs build` 를 꼭 돌린다. 모델을 새로 만들면(`3d`) `rig-hints.mjs` 의 자리도 다시 읽어야 한다.
 - **전장 그림**: `tools/b3d-paint.mjs` — 바닥 8종(`art/b3d/g_*.jpg`), 먼 풍경 12종(`bd_*.jpg`), 전투 결과 그림, 새 초상. 둘레 물건(바위·수레·천막…)은 `tools/units-3d.mjs prop`.
 - **지도·창**: 지도(`tools/map-paint.mjs`), 거점 9종(`tools/sites-paint.mjs`), 삽화 19장(`tools/scenes-paint.mjs`), 상품·장비 아이콘(`tools/items-paint.mjs`), 초상 22장(`art/portraits`). 창은 `src/game/skin.ts` 의 둥근 판 + `Window` 의 카드·얼굴·아이콘.
 - 화면 폭은 기기 비율에 맞춰 늘어난다(`theme.W` 480~645): 길쭉한 폰에서도 좌우 검은 띠가 없다.
