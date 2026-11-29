@@ -275,22 +275,16 @@ if (cmd === 'ref') {
   await sharp({ create: { width: FW * COLS, height: FH * rows, channels: 3, background: '#5a5a5a' } }).composite([{ input: path.join(PUB, 'units.webp') }, { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${FW * COLS}" height="${FH * rows}">${marks}</svg>`) }]).jpeg({ quality: 84 }).toFile(path.join(DIR, 'sheet-check.jpg'));
   console.log('units.webp', Math.round(fs.statSync(path.join(PUB, 'units.webp')).size / 1024) + 'KB', Object.keys(meta).length + '칸');
 } else if (cmd === 'prop') {
-  // 싸움터 둘레 물건. 키는 src/game/battle3d.ts 의 PROP_H·SCATTER 와 같다
+  // 싸움터 둘레 물건. 키는 src/game/battle3d.ts 의 PROP_H·SCATTER 와 같다. 잎 달린 나무·작은 돌무더기·낟가리·갈대는 3D 로 바꾸면 모양이 깨져 뺐다
   const PROPS = {
-    oak: 'old gnarled oak tree with a thick trunk and a dense dark green leafy crown',
     tree_dead: 'dead leafless twisted tree with bare branches',
-    pine: 'tall dark pine tree with a little snow on the branches',
-    rock: 'small cluster of grey mossy field stones',
     boulder: 'large jagged grey boulder with cracks and patches of moss',
     cart: 'broken wooden two-wheeled cart with a cracked wheel and a few sacks',
     banner: 'tall wooden war banner pole with a tattered dark red cloth banner',
     fence: 'short section of an old weathered wooden rail fence',
     tent: 'weathered canvas army tent with wooden poles and ropes',
     crystal: 'cluster of tall jagged glowing violet crystals growing from dark rock',
-    haystack: 'round haystack of golden straw',
     stakes: 'row of sharpened wooden defensive stakes pointing outward, a cheval de frise barricade',
-    reeds: 'clump of tall dry swamp reeds and cattails',
-    boat: 'small old wooden rowing boat lying on its side',
   };
   const P_STYLE = (what) => `A single ${what}, isolated game environment prop, dark gritty medieval fantasy, realistic weathered detail, muted desaturated colors, seen from a slightly raised three-quarter view, the whole object inside the frame with empty margin around. Soft even neutral studio lighting, no cast shadow, plain pure white background. No text, no people, no ground plane.`;
   const sharp = (await import('sharp')).default;
@@ -309,7 +303,7 @@ if (cmd === 'ref') {
   for (const k of pk) {
     const t0 = Date.now(); const raw = path.join(PD, k + '.glb');
     putInput(`merc_prop_${k}.png`, fs.readFileSync(path.join(PD, k + '.png')));
-    const outs = await runAll(wfTrellis({ image: `merc_prop_${k}.png`, seed: seed + n++, faces: Number(process.env.FACES ?? 12000), tex: 1024, remesh: 512, upres: 1024, prefix: 'merc/prop_' + k }));
+    const outs = await runAll(wfTrellis({ image: `merc_prop_${k}.png`, seed: seed + n++, faces: Number(process.env.FACES ?? 30000), tex: 1024, remesh: 512, upres: 1024, prefix: 'merc/prop_' + k }));
     const files = Object.values(outs).flatMap(o => Object.values(o).flat()).filter(x => x && x.filename);
     const glb = files.find(x => /\.glb$/i.test(x.filename)); if (!glb) throw new Error('GLB 가 안 나옴 ' + k);
     fs.writeFileSync(raw, await fetchFile(glb));

@@ -41,19 +41,19 @@ const ENV: Record<string, Env> = {
 };
 
 /** 싸움터 둘레에 놓는 물건(public/art/b3d/p_<키>.glb, tools/units-3d.mjs 의 prop 명령): 키(m) */
-const PROP_H: Record<string, number> = { oak: 5.2, tree_dead: 4.4, pine: 5.6, rock: 0.9, boulder: 2.1, cart: 1.5, banner: 3.1, fence: 1.15, tent: 2.5, crystal: 3.6, haystack: 1.8, stakes: 1.35, reeds: 1.5, boat: 1.3 };
-/** 지형마다 [물건, 개수] */
-const SCATTER: Record<string, [string, number][]> = {
-  plain: [['oak', 2], ['rock', 4], ['fence', 2]],
-  farm: [['haystack', 3], ['fence', 4], ['cart', 1], ['oak', 1]],
-  forest: [['oak', 6], ['tree_dead', 2], ['rock', 3]],
-  hills: [['boulder', 3], ['rock', 5], ['tree_dead', 2]],
-  mountain: [['boulder', 5], ['rock', 5], ['pine', 2]],
-  swamp: [['tree_dead', 5], ['reeds', 5], ['rock', 2]],
-  shore: [['boulder', 2], ['rock', 4], ['boat', 1], ['stakes', 2]],
-  river: [['oak', 3], ['reeds', 4], ['rock', 3]],
-  desert: [['boulder', 3], ['rock', 5], ['tree_dead', 1]],
-  snow: [['pine', 6], ['boulder', 2], ['rock', 3]],
+const PROP_H: Record<string, number> = { tree_dead: 4.6, boulder: 2.1, cart: 1.5, banner: 3.1, fence: 1.15, tent: 2.5, crystal: 3.6, stakes: 1.35 };
+/** 지형마다 [물건, 개수, 크기 배율]. 잎 달린 나무·작은 돌무더기·낟가리는 3D 로 바꾸면 모양이 깨져서 뺐다(먼 풍경 그림이 대신한다) */
+const SCATTER: Record<string, [string, number, number?][]> = {
+  plain: [['boulder', 4, 0.4], ['fence', 2], ['tree_dead', 1], ['boulder', 1]],
+  farm: [['fence', 4], ['cart', 1], ['boulder', 3, 0.35]],
+  forest: [['tree_dead', 4], ['boulder', 4, 0.45], ['boulder', 2]],
+  hills: [['boulder', 3], ['boulder', 5, 0.45], ['tree_dead', 2]],
+  mountain: [['boulder', 5, 1.2], ['boulder', 5, 0.5]],
+  swamp: [['tree_dead', 5], ['boulder', 3, 0.4]],
+  shore: [['boulder', 2], ['boulder', 4, 0.45], ['stakes', 2]],
+  river: [['boulder', 4, 0.4], ['fence', 2], ['tree_dead', 1]],
+  desert: [['boulder', 3], ['boulder', 5, 0.45], ['tree_dead', 1]],
+  snow: [['boulder', 3], ['boulder', 3, 0.5], ['tree_dead', 2]],
   rift: [['crystal', 5], ['boulder', 2], ['tree_dead', 2]],
   siege: [['stakes', 4], ['tent', 2], ['cart', 1], ['banner', 2]],
 };
@@ -290,8 +290,8 @@ export class Stage3D {
     let seed = 7; for (const ch of terrain) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
     const spots: [number, number, number][] = [];
-    list.forEach(([key, n], i) => {
-      const model = models[i]; if (!model) return; const h = PROP_H[key] ?? 1.5; const big = h > 2.4;
+    list.forEach(([key, n, mul = 1], i) => {
+      const model = models[i]; if (!model) return; const h = (PROP_H[key] ?? 1.5) * mul; const big = h > 1.6;
       for (let j = 0; j < n; j++) {
         let x = 0, z = 0, ok = false;
         for (let t = 0; t < 12 && !ok; t++) {
