@@ -20,7 +20,7 @@ const seed = Number(process.env.SEED ?? 7); const hash = (s) => [...s].reduce((a
 
 const GROUND = {
   grass: 'short trampled dry meadow grass with small patches of bare dark earth',
-  dirt: 'dry trampled brown dirt with straw stubble and small cracks, a harvested field',
+  dirt: 'dry trampled bare brown earth with scattered bits of straw, small pebbles and faint footprints, no lines, no furrows, no rows',
   forest: 'dark forest floor covered with fallen brown leaves, moss, twigs and small roots',
   rock: 'grey gravel and scree with small stones and sparse tufts of dry grass',
   mud: 'wet dark swamp mud with shallow puddles, moss and bits of dead reeds',

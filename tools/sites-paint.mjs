@@ -27,7 +27,7 @@ const SITES = [
   ['mine', 'a mine entrance in a rocky mound with wooden support beams, a minecart on rails and a pile of ore', 108],
   ['shrine', 'an old pale stone shrine with a tarnished bronze dome and small columns', 108],
   ['trade', 'a trading post: a weathered brown canvas market tent with crates, barrels and a wagon', 108],
-  ['rift', 'a jagged crack in dark rock with glowing violet crystals and purple light', 108, 'g'],
+  ['rift', 'a cluster of tall jagged glowing violet crystal spires rising from a small mound of cracked black rock', 108, 'g'],
 ];
 const args = process.argv.slice(2); const seed = Number(process.env.SEED ?? 7);
 const todo = SITES.filter(([k]) => args.length ? args.includes(k) : !fs.existsSync(path.join(RAW, k + '.png')));

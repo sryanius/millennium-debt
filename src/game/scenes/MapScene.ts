@@ -298,7 +298,7 @@ export class MapScene extends Phaser.Scene {
     m.add(sprite ? this.shadow(0, 1, 12, 4, 0.35) : this.add.rectangle(0, 0, size + 4, size + 4, ownerColor, 0.9).setOrigin(0.5), 9.6);
     const box: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle = sprite
       ? (this.textures.exists('sites')
-        ? this.add.image(0, 3, 'sites', siteIcon(s.kind, s.size)).setOrigin(0.5, 1).setScale((s.kind !== 'castle' ? 0.44 : s.size >= 5 ? 0.66 : s.size >= 3 ? 0.56 : 0.48) / 3) // 그림이 설계 크기의 3배
+        ? this.add.image(0, 3, 'sites', siteIcon(s.kind, s.size)).setOrigin(0.5, 1).setScale((s.kind !== 'castle' ? 0.54 : s.size >= 5 ? 0.8 : s.size >= 3 ? 0.68 : 0.58) / 3) // 그림이 설계 크기의 3배
         : this.add.rectangle(0, 0, size, size, color).setOrigin(0.5))
       : this.add.rectangle(0, 0, size, size, color).setOrigin(0.5).setStrokeStyle(1, 0x111111);
     m.add(box, s.kind === 'castle' ? 10.6 : 10.5);

@@ -27,7 +27,7 @@ const regionName = (id: string) => world.regions.get(id)?.name ?? id;
 const factionName = (id?: string) => (id ? world.factions.get(id)?.name ?? id : '무주지');
 /** 병사 그림(art/units.webp: 7×5 칸, 칸 288×256)을 절반 크기로 */
 const unitPx = (frame: number) => `<span class="px unit" style="background-image:url(art/units.webp);background-position:${-(frame % 7) * 144}px ${-Math.floor(frame / 7) * 128}px"></span>`;
-const sitePx = (frame: number) => `<span class="px site" style="background-image:url(art/sites.png);background-position:${-frame * 48}px 0"></span>`;
+const sitePx = (frame: number) => `<span class="px site" style="background-image:url(art/sites.webp);background-position:${-frame * 48}px 0"></span>`;
 const tag = (t: string, cls = '') => `<i class="tag ${cls}">${esc(t)}</i>`;
 
 type ViewId = 'leader' | 'job' | 'item' | 'form' | 'good' | 'foe' | 'world' | 'event' | 'rule';

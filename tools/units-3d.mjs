@@ -6,6 +6,7 @@
  *   node mercenary/tools/units-3d.mjs 3d  [키…]   기준 그림 → GLB + 앞·옆·뒤 확인 그림
  *   node mercenary/tools/units-3d.mjs pack [키…]  게임에 담기: public/art/models/<키>.glb (그림 768 webp, meshopt 압축)
  *   node mercenary/tools/units-3d.mjs cut  [키…]  기준 그림에서 배경을 뺀다(BiRefNet) → .cache/u3d/cut/<키>.png
+ *   node mercenary/tools/units-3d.mjs prop [키…]  싸움터 둘레 물건(나무·바위·수레…): 그림 → 3D → public/art/b3d/p_<키>.glb
  *   node mercenary/tools/units-3d.mjs sheet       오린 그림으로 2D 그림판 public/art/units.webp + units.json(얼굴 자리), 모델 정보 public/art/models/units3d.json
  * 원본은 tools/.cache/u3d/{ref,glb,view}. SEED=7 로 씨앗 바꾸기, FACES=60000 REMESH=768 로 더 촘촘하게.
  */
@@ -222,7 +223,7 @@ if (cmd === 'ref') {
   const SIZE = { human: [200, 1.8, 7.5, 0.42], orc: [222, 2.12, 7, 0.58], halfling: [146, 1.28, 5.2, 0.36], dwarf: [158, 1.42, 5, 0.46], mount: [232, 2.45, 9.5, 1.0], golem: [238, 2.9, 6, 1.0] };
   const OVER = { banditBoss: [224, 2.06, 7, 0.56], heavy: [206, 1.88, 7.5, 0.46], rebelCaptain: [208, 1.9, 7.5, 0.46], spearman: [204, 1.86, 7.5, 0.44] };
   /** 말 탄 병사는 비스듬히 그려졌다 → 3D 모델을 이만큼 돌려 앞을 보게 한다(도) */
-  const YAW = { cavalry: Number(process.env.YAW_CAV ?? -35), horsearcher: Number(process.env.YAW_HA ?? -35) };
+  const YAW = { cavalry: Number(process.env.YAW_CAV ?? 0), horsearcher: Number(process.env.YAW_HA ?? 0) };
   const names = Object.keys(UNITS); const rows = Math.ceil(names.length / COLS);
   const comps = []; const meta = {}; const m3 = {};
   for (const [f, k] of names.entries()) {
@@ -233,13 +234,28 @@ if (cmd === 'ref') {
     const rowW = new Array(h).fill(0), rowC = new Array(h).fill(0); let x0 = w, x1 = 0, y0 = h, y1 = 0;
     for (let y = 0; y < h; y++) { let n = 0, sx = 0; for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 128) { n++; sx += x; if (x < x0) x0 = x; if (x > x1) x1 = x; } rowW[y] = n; rowC[y] = n ? sx / n : w / 2; if (n) { if (y < y0) y0 = y; y1 = y; } }
     const fullH = y1 - y0 + 1; const thick = Math.max(10, fullH * 0.075);
-    // 몸 윗줄: 굵은 줄이 연달아 나오기 시작하는 곳(창끝·지팡이 머리 같은 가는 것은 건너뛴다)
-    let top = y0; for (let y = y0; y < y1; y++) { let ok = true; for (let d = 0; d < Math.round(fullH * 0.03); d++) if (rowW[y + d] < thick) { ok = false; break; } if (ok) { top = y; break; } }
-    if (body === 'golem') top = y0;
+    // 몸통 가운데: 키의 35~55% 높이 줄들에서 가장 굵은 덩이의 가운데(옆에 든 창·활·방패 끝은 뺀다)
+    const widest = (y) => { let best = 0, bs = 0, run = 0, rs = 0; for (let x = x0; x <= x1 + 1; x++) { const on = x <= x1 && data[(y * w + x) * 4 + 3] > 128; if (on) { if (!run) rs = x; run++; } else { if (run > best) { best = run; bs = rs; } run = 0; } } return [bs, best]; };
+    let tcs = 0, tn = 0; for (let y = Math.round(y0 + fullH * 0.35); y < y0 + fullH * 0.55; y++) { const [bs, bw] = widest(y); if (bw) { tcs += bs + bw / 2; tn++; } }
+    const torsoX = tn ? tcs / tn : (x0 + x1) / 2;
+    let top = y0;
+    if (body === 'mount') {
+      // 말 탄 병사: 굵은 줄이 연달아 나오기 시작하는 곳(창끝은 건너뛴다) = 탄 사람의 머리
+      for (let y = y0; y < y1; y++) { let ok = true; for (let d = 0; d < Math.round(fullH * 0.03); d++) if (rowW[y + d] < thick) { ok = false; break; } if (ok) { top = y; break; } }
+    } else if (body !== 'golem') {
+      // 몸 윗줄(머리 꼭대기): 몸통 가운데 위쪽 좁은 띠에서 처음 불투명한 줄(옆의 도끼날·깃발·지팡이 머리는 띠 밖이라 안 걸린다)
+      const band = fullH * 0.045;
+      outer: for (let y = y0; y < y1; y++) for (let x = Math.round(torsoX - band); x <= torsoX + band; x++) if (x >= 0 && x < w && data[(y * w + x) * 4 + 3] > 128) { top = y; break outer; }
+    }
     const bodyH = y1 - top + 1; const headH = bodyH / heads;
-    // 머리 가운데: 몸 윗줄 아래 머리 높이만큼의 줄들에서, 가장 굵은 덩이의 가운데(옆에 든 창·활은 뺀다)
-    let hxs = 0, hn = 0; for (let y = Math.round(top + headH * 0.2); y < top + headH * 0.9; y++) { let best = 0, bs = 0, run = 0, rs = 0; for (let x = x0; x <= x1 + 1; x++) { const on = x <= x1 && data[(y * w + x) * 4 + 3] > 128; if (on) { if (!run) rs = x; run++; } else { if (run > best) { best = run; bs = rs; } run = 0; } } if (best) { hxs += bs + best / 2; hn++; } }
-    const headX = hn ? hxs / hn : rowC[Math.round(top + headH / 2)];
+    // 머리 가운데: 머리 높이만큼의 줄들에서, 몸통 가운데에 가장 가까운 덩이의 가운데
+    let hxs = 0, hn = 0;
+    for (let y = Math.round(top + headH * 0.2); y < top + headH * 0.9; y++) {
+      let bestD = 1e9, bc = 0, run = 0, rs = 0; const ref = body === 'mount' ? null : torsoX; let wide = 0, wc = 0;
+      for (let x = x0; x <= x1 + 1; x++) { const on = x <= x1 && data[(y * w + x) * 4 + 3] > 128; if (on) { if (!run) rs = x; run++; } else if (run) { const c = rs + run / 2; if (run > wide) { wide = run; wc = c; } if (ref !== null && run > 4) { const d = Math.max(0, Math.abs(c - ref) - run / 2); if (d < bestD) { bestD = d; bc = c; } } run = 0; } }
+      if (ref !== null && bestD < 1e9) { hxs += Math.abs(bc - ref) < headH ? bc : ref; hn++; } else if (wide) { hxs += wc; hn++; }
+    }
+    const headX = hn ? hxs / hn : torsoX;
     // 발 가운데: 아래 12% 줄들의 가로 가운데
     let fs_ = 0, fn = 0; for (let y = Math.round(y1 - bodyH * 0.12); y <= y1; y++) if (rowW[y]) { fs_ += rowC[y]; fn++; } const footX = fn ? fs_ / fn : (x0 + x1) / 2;
     const sc = Math.min(bodyPx / bodyH, (FOOT - 4) / fullH, (FW - 6) / Math.max(1, 2 * Math.max(footX - x0, x1 - footX)));
@@ -258,4 +274,56 @@ if (cmd === 'ref') {
   const marks = Object.values(meta).map(m => `<circle cx="${(m.f % COLS) * FW + m.hx}" cy="${Math.floor(m.f / COLS) * FH + m.hy}" r="${m.hr}" fill="none" stroke="red" stroke-width="2"/><line x1="${(m.f % COLS) * FW + 40}" x2="${(m.f % COLS) * FW + FW - 40}" y1="${Math.floor(m.f / COLS) * FH + FOOT - m.h}" y2="${Math.floor(m.f / COLS) * FH + FOOT - m.h}" stroke="lime" stroke-width="1"/>`).join('');
   await sharp({ create: { width: FW * COLS, height: FH * rows, channels: 3, background: '#5a5a5a' } }).composite([{ input: path.join(PUB, 'units.webp') }, { input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${FW * COLS}" height="${FH * rows}">${marks}</svg>`) }]).jpeg({ quality: 84 }).toFile(path.join(DIR, 'sheet-check.jpg'));
   console.log('units.webp', Math.round(fs.statSync(path.join(PUB, 'units.webp')).size / 1024) + 'KB', Object.keys(meta).length + '칸');
-} else console.log('ref [키…] | 3d [키…] | pack [키…] | cut [키…] | sheet');
+} else if (cmd === 'prop') {
+  // 싸움터 둘레 물건. 키는 src/game/battle3d.ts 의 PROP_H·SCATTER 와 같다
+  const PROPS = {
+    oak: 'old gnarled oak tree with a thick trunk and a dense dark green leafy crown',
+    tree_dead: 'dead leafless twisted tree with bare branches',
+    pine: 'tall dark pine tree with a little snow on the branches',
+    rock: 'small cluster of grey mossy field stones',
+    boulder: 'large jagged grey boulder with cracks and patches of moss',
+    cart: 'broken wooden two-wheeled cart with a cracked wheel and a few sacks',
+    banner: 'tall wooden war banner pole with a tattered dark red cloth banner',
+    fence: 'short section of an old weathered wooden rail fence',
+    tent: 'weathered canvas army tent with wooden poles and ropes',
+    crystal: 'cluster of tall jagged glowing violet crystals growing from dark rock',
+    haystack: 'round haystack of golden straw',
+    stakes: 'row of sharpened wooden defensive stakes pointing outward, a cheval de frise barricade',
+    reeds: 'clump of tall dry swamp reeds and cattails',
+    boat: 'small old wooden rowing boat lying on its side',
+  };
+  const P_STYLE = (what) => `A single ${what}, isolated game environment prop, dark gritty medieval fantasy, realistic weathered detail, muted desaturated colors, seen from a slightly raised three-quarter view, the whole object inside the frame with empty margin around. Soft even neutral studio lighting, no cast shadow, plain pure white background. No text, no people, no ground plane.`;
+  const sharp = (await import('sharp')).default;
+  const PD = path.join(DIR, 'prop'); const OUT = path.join(PUB, 'b3d'); for (const d of [PD, OUT]) fs.mkdirSync(d, { recursive: true });
+  const pk = ids.length ? Object.keys(PROPS).filter(k => ids.includes(k)) : Object.keys(PROPS).filter(k => !fs.existsSync(path.join(OUT, 'p_' + k + '.glb')));
+  if (pk.length) await ensureComfy();
+  const req2 = (await import('node:module')).createRequire(path.join(ROOT, 'verdan/package.json'));
+  const imp = (n) => import('file:///' + req2.resolve(n).replace(/\\/g, '/'));
+  const { NodeIO } = await imp('@gltf-transform/core'); const { ALL_EXTENSIONS, EXTTextureWebP } = await imp('@gltf-transform/extensions');
+  const { dedup, prune, weld, meshopt } = await imp('@gltf-transform/functions'); const { MeshoptEncoder } = await imp('meshoptimizer');
+  await MeshoptEncoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+  // 그림을 먼저 다 뽑고(그림 모델 → 3D 모델을 번갈아 올리지 않게) 그다음 3D
+  for (const k of pk) { const r = path.join(PD, k + '.png'); if (fs.existsSync(r) && !ids.length) continue; fs.writeFileSync(r, await run(wfZImage({ prompt: P_STYLE(PROPS[k]), lora: null, seed: seed + hash(k), width: 1024, height: 1024, steps: 8 }))); console.log('그림', k); }
+  let n = 0;
+  for (const k of pk) {
+    const t0 = Date.now(); const raw = path.join(PD, k + '.glb');
+    putInput(`merc_prop_${k}.png`, fs.readFileSync(path.join(PD, k + '.png')));
+    const outs = await runAll(wfTrellis({ image: `merc_prop_${k}.png`, seed: seed + n++, faces: Number(process.env.FACES ?? 12000), tex: 1024, remesh: 512, upres: 1024, prefix: 'merc/prop_' + k }));
+    const files = Object.values(outs).flatMap(o => Object.values(o).flat()).filter(x => x && x.filename);
+    const glb = files.find(x => /\.glb$/i.test(x.filename)); if (!glb) throw new Error('GLB 가 안 나옴 ' + k);
+    fs.writeFileSync(raw, await fetchFile(glb));
+    const v = files.find(x => x.filename.includes('prop_' + k + '_v0')); if (v) fs.writeFileSync(path.join(PD, k + '_view.png'), await fetchFile(v));
+    const doc = await io.read(raw); await doc.transform(dedup(), weld(), prune());
+    doc.createExtension(EXTTextureWebP).setRequired(true);
+    for (const t of doc.getRoot().listTextures()) t.setImage(await sharp(Buffer.from(t.getImage())).resize(512, 512, { kernel: 'lanczos3' }).webp({ quality: 84 }).toBuffer()).setMimeType('image/webp');
+    await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+    await io.write(path.join(OUT, 'p_' + k + '.glb'), doc);
+    console.log('ok', k, Math.round((Date.now() - t0) / 1000) + 's', Math.round(fs.statSync(path.join(OUT, 'p_' + k + '.glb')).size / 1024) + 'KB');
+  }
+  // 확인용 모음(그림 | 3D 로 본 모습)
+  const have = Object.keys(PROPS).filter(k => fs.existsSync(path.join(PD, k + '_view.png')));
+  if (have.length) { const T = 200; const comp = []; for (const [i, k] of have.entries()) { comp.push({ input: await sharp(path.join(PD, k + '.png')).resize(T, T).toBuffer(), left: (i % 4) * T * 2, top: Math.floor(i / 4) * T }, { input: await sharp(path.join(PD, k + '_view.png')).resize(T, T).toBuffer(), left: (i % 4) * T * 2 + T, top: Math.floor(i / 4) * T }); }
+    await sharp({ create: { width: T * 8, height: T * Math.ceil(have.length / 4), channels: 3, background: '#fff' } }).composite(comp).jpeg({ quality: 84 }).toFile(path.join(DIR, 'props-check.jpg')); }
+  if (process.argv.includes('--free')) await free();
+} else console.log('ref [키…] | 3d [키…] | pack [키…] | cut [키…] | sheet | prop [키…]');

@@ -26,20 +26,43 @@ export interface ScreenPos { x: number; y: number; top: number; h: number; on: b
 /** 싸움터 분위기: 바닥 그림(g_*.jpg) · 먼 풍경(bd_*.jpg) · 하늘/지평선/땅 빛 · 해 · 안개 */
 interface Env { ground: string; rep: number; sky: number; hor: number; soil: number; sun: number; sunI: number; sunDir: [number, number, number]; hemi: number; fog: number; exp: number; dust: number }
 const ENV: Record<string, Env> = {
-  plain: { ground: 'grass', rep: 26, sky: 0x8d98a8, hor: 0xa9a48f, soil: 0x4a4a30, sun: 0xffd9a8, sunI: 3.1, sunDir: [-0.7, 0.42, -0.35], hemi: 1.05, fog: 0.014, exp: 1.08, dust: 0xd8c8a0 },
-  farm: { ground: 'dirt', rep: 22, sky: 0x9a8f86, hor: 0xb89f7c, soil: 0x5a4630, sun: 0xffb878, sunI: 3.6, sunDir: [-0.78, 0.27, -0.42], hemi: 1.0, fog: 0.014, exp: 1.12, dust: 0xe0c090 },
-  forest: { ground: 'forest', rep: 22, sky: 0x5c6a5c, hor: 0x56604c, soil: 0x2e3222, sun: 0xdfe8c0, sunI: 2.4, sunDir: [-0.45, 0.7, -0.3], hemi: 0.95, fog: 0.022, exp: 1.05, dust: 0xa8b890 },
-  hills: { ground: 'rock', rep: 20, sky: 0x8a8f9a, hor: 0x9a9484, soil: 0x4c4636, sun: 0xffd0a0, sunI: 3.0, sunDir: [-0.7, 0.36, -0.4], hemi: 1.0, fog: 0.014, exp: 1.08, dust: 0xc8b898 },
-  mountain: { ground: 'rock', rep: 20, sky: 0x7c8694, hor: 0x8c9098, soil: 0x44423e, sun: 0xe8e0d8, sunI: 2.7, sunDir: [-0.6, 0.5, -0.4], hemi: 1.05, fog: 0.016, exp: 1.05, dust: 0xb8b8b8 },
-  swamp: { ground: 'mud', rep: 20, sky: 0x5e665a, hor: 0x687058, soil: 0x2c2e20, sun: 0xd8e0b0, sunI: 2.0, sunDir: [-0.4, 0.6, -0.4], hemi: 1.0, fog: 0.028, exp: 1.05, dust: 0x98a880 },
-  shore: { ground: 'sand', rep: 20, sky: 0x8c9aa8, hor: 0xa8b0b0, soil: 0x6a5c44, sun: 0xffe0b8, sunI: 3.2, sunDir: [-0.7, 0.4, -0.4], hemi: 1.1, fog: 0.012, exp: 1.08, dust: 0xe0d4b0 },
-  river: { ground: 'grass', rep: 26, sky: 0x8894a0, hor: 0x9aa094, soil: 0x44452e, sun: 0xffd8a8, sunI: 3.0, sunDir: [-0.7, 0.42, -0.35], hemi: 1.05, fog: 0.014, exp: 1.08, dust: 0xd0c8a0 },
-  desert: { ground: 'sand', rep: 20, sky: 0xa89880, hor: 0xc8a878, soil: 0x7a6040, sun: 0xffc080, sunI: 3.8, sunDir: [-0.78, 0.3, -0.4], hemi: 1.05, fog: 0.012, exp: 1.1, dust: 0xe8c890 },
-  snow: { ground: 'snow', rep: 20, sky: 0x8a94a4, hor: 0xaab4c4, soil: 0x8a94a4, sun: 0xdfe8ff, sunI: 2.6, sunDir: [-0.6, 0.4, -0.4], hemi: 1.15, fog: 0.018, exp: 1.0, dust: 0xf0f4ff },
-  rift: { ground: 'rift', rep: 18, sky: 0x3a2c4a, hor: 0x5a3e6a, soil: 0x1e1626, sun: 0xc8a0ff, sunI: 2.6, sunDir: [-0.5, 0.45, -0.5], hemi: 0.95, fog: 0.02, exp: 1.1, dust: 0xb890e0 },
-  siege: { ground: 'dirt', rep: 22, sky: 0x7a7672, hor: 0x8c8070, soil: 0x4a3c2c, sun: 0xffb880, sunI: 3.2, sunDir: [-0.75, 0.3, -0.42], hemi: 1.0, fog: 0.016, exp: 1.08, dust: 0xd0b890 },
+  plain: { ground: 'grass', rep: 83, sky: 0x8d98a8, hor: 0xa9a48f, soil: 0x4a4a30, sun: 0xffd9a8, sunI: 3.1, sunDir: [-0.7, 0.42, -0.35], hemi: 1.05, fog: 0.014, exp: 1.08, dust: 0xd8c8a0 },
+  farm: { ground: 'dirt', rep: 70, sky: 0x9a8f86, hor: 0xb89f7c, soil: 0x5a4630, sun: 0xffb878, sunI: 3.6, sunDir: [-0.78, 0.27, -0.42], hemi: 1.0, fog: 0.014, exp: 1.12, dust: 0xe0c090 },
+  forest: { ground: 'forest', rep: 70, sky: 0x5c6a5c, hor: 0x56604c, soil: 0x2e3222, sun: 0xe8f0c8, sunI: 3.2, sunDir: [-0.45, 0.7, -0.3], hemi: 1.5, fog: 0.018, exp: 1.45, dust: 0xa8b890 },
+  hills: { ground: 'rock', rep: 64, sky: 0x8a8f9a, hor: 0x9a9484, soil: 0x4c4636, sun: 0xffd0a0, sunI: 3.0, sunDir: [-0.7, 0.36, -0.4], hemi: 1.0, fog: 0.014, exp: 1.08, dust: 0xc8b898 },
+  mountain: { ground: 'rock', rep: 64, sky: 0x7c8694, hor: 0x8c9098, soil: 0x44423e, sun: 0xe8e0d8, sunI: 2.7, sunDir: [-0.6, 0.5, -0.4], hemi: 1.05, fog: 0.016, exp: 1.05, dust: 0xb8b8b8 },
+  swamp: { ground: 'mud', rep: 64, sky: 0x5e665a, hor: 0x687058, soil: 0x2c2e20, sun: 0xe0e8b8, sunI: 3.0, sunDir: [-0.4, 0.6, -0.4], hemi: 1.5, fog: 0.02, exp: 1.45, dust: 0x98a880 },
+  shore: { ground: 'sand', rep: 64, sky: 0x8c9aa8, hor: 0xa8b0b0, soil: 0x6a5c44, sun: 0xffe0b8, sunI: 3.2, sunDir: [-0.7, 0.4, -0.4], hemi: 1.1, fog: 0.012, exp: 1.08, dust: 0xe0d4b0 },
+  river: { ground: 'grass', rep: 83, sky: 0x8894a0, hor: 0x9aa094, soil: 0x44452e, sun: 0xffd8a8, sunI: 3.0, sunDir: [-0.7, 0.42, -0.35], hemi: 1.05, fog: 0.014, exp: 1.08, dust: 0xd0c8a0 },
+  desert: { ground: 'sand', rep: 64, sky: 0xa89880, hor: 0xc8a878, soil: 0x7a6040, sun: 0xffc080, sunI: 3.8, sunDir: [-0.78, 0.3, -0.4], hemi: 1.05, fog: 0.012, exp: 1.1, dust: 0xe8c890 },
+  snow: { ground: 'snow', rep: 64, sky: 0x8a94a4, hor: 0xaab4c4, soil: 0x8a94a4, sun: 0xdfe8ff, sunI: 2.6, sunDir: [-0.6, 0.4, -0.4], hemi: 1.15, fog: 0.018, exp: 1.0, dust: 0xf0f4ff },
+  rift: { ground: 'rift', rep: 58, sky: 0x3a2c4a, hor: 0x5a3e6a, soil: 0x1e1626, sun: 0xd8b8ff, sunI: 3.6, sunDir: [-0.5, 0.45, -0.5], hemi: 1.6, fog: 0.016, exp: 1.5, dust: 0xb890e0 },
+  siege: { ground: 'dirt', rep: 70, sky: 0x7a7672, hor: 0x8c8070, soil: 0x4a3c2c, sun: 0xffb880, sunI: 3.2, sunDir: [-0.75, 0.3, -0.42], hemi: 1.0, fog: 0.016, exp: 1.08, dust: 0xd0b890 },
 };
 
+/** 싸움터 둘레에 놓는 물건(public/art/b3d/p_<키>.glb, tools/units-3d.mjs 의 prop 명령): 키(m) */
+const PROP_H: Record<string, number> = { oak: 5.2, tree_dead: 4.4, pine: 5.6, rock: 0.9, boulder: 2.1, cart: 1.5, banner: 3.1, fence: 1.15, tent: 2.5, crystal: 3.6, haystack: 1.8, stakes: 1.35, reeds: 1.5, boat: 1.3 };
+/** 지형마다 [물건, 개수] */
+const SCATTER: Record<string, [string, number][]> = {
+  plain: [['oak', 2], ['rock', 4], ['fence', 2]],
+  farm: [['haystack', 3], ['fence', 4], ['cart', 1], ['oak', 1]],
+  forest: [['oak', 6], ['tree_dead', 2], ['rock', 3]],
+  hills: [['boulder', 3], ['rock', 5], ['tree_dead', 2]],
+  mountain: [['boulder', 5], ['rock', 5], ['pine', 2]],
+  swamp: [['tree_dead', 5], ['reeds', 5], ['rock', 2]],
+  shore: [['boulder', 2], ['rock', 4], ['boat', 1], ['stakes', 2]],
+  river: [['oak', 3], ['reeds', 4], ['rock', 3]],
+  desert: [['boulder', 3], ['rock', 5], ['tree_dead', 1]],
+  snow: [['pine', 6], ['boulder', 2], ['rock', 3]],
+  rift: [['crystal', 5], ['boulder', 2], ['tree_dead', 2]],
+  siege: [['stakes', 4], ['tent', 2], ['cart', 1], ['banner', 2]],
+};
+const PROPS = new Map<string, Promise<THREE.Group | null>>();
+function loadProp(key: string): Promise<THREE.Group | null> {
+  let p = PROPS.get(key); if (p) return p;
+  p = loader.loadAsync('art/b3d/p_' + key + '.glb').then(g => prepModel(g.scene), () => { PROPS.delete(key); return null; }); // 없는 물건은 그냥 뺀다
+  PROPS.set(key, p); return p;
+}
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const texLoader = new THREE.TextureLoader();
 /** 읽어 둔 모델(발이 원점, 높이 1, 얼굴이 +z). 최근에 쓴 것 몇 개만 남긴다(폰 그래픽 메모리) */
@@ -107,16 +130,15 @@ class Unit3 {
       if (fade >= 1) this.gone = true;
     } else if (this.walking) { this.walkT += dt; const w = this.walkT * 9.5 + this.ph; bob = Math.abs(Math.sin(w)) * 0.06; roll = Math.sin(w) * 0.05; lean = 0.11; }
     else { this.walkT = 0; lean = Math.sin(t * 1.6 + this.ph) * 0.012; roll = Math.sin(t * 1.1 + this.ph) * 0.008; }
+    // 공격 몸짓은 «맞는 순간»에 시작된다(싸움 계산이 피해를 준 바로 그때 알려 온다) → 곧장 내지르고 천천히 돌아온다
     if (!dead && this.act === 'melee') {
-      const u = this.at / 0.5;
-      if (u < 0.34) { const e = eOut(u / 0.34); lunge = -0.2 * e; lean = -0.17 * e; twist = -0.55 * e; bob += 0.03 * e; }
-      else if (u < 0.52) { const e = eIn((u - 0.34) / 0.18); lunge = lerp(-0.2, 0.62, e); lean = lerp(-0.17, 0.34, e); twist = lerp(-0.55, 0.6, e); }
-      else if (u < 1) { const e = eIO((u - 0.52) / 0.48); lunge = lerp(0.62, 0, e); lean = lerp(0.34, 0, e); twist = lerp(0.6, 0, e); }
+      const u = this.at / 0.46;
+      if (u < 0.2) { const e = eOut(u / 0.2); lunge = 0.62 * e; lean = 0.34 * e; twist = 0.6 * e; bob += 0.04 * e; }
+      else if (u < 1) { const e = eIO((u - 0.2) / 0.8); lunge = lerp(0.62, 0, e); lean = lerp(0.34, 0, e); twist = lerp(0.6, 0, e); }
       else this.act = null;
     } else if (!dead && this.act === 'bow') {
-      const u = this.at / 0.6;
-      if (u < 0.45) { const e = eOut(u / 0.45); lean = -0.1 * e; twist = 0.28 * e; lunge = -0.05 * e; }
-      else if (u < 1) { const e = eOut((u - 0.45) / 0.55); const k = Math.sin(e * Math.PI) * (1 - e); lean = lerp(-0.1, 0, e) - k * 0.1; twist = lerp(0.28, 0, e); lunge = lerp(-0.05, 0, e) - k * 0.12; }
+      const u = this.at / 0.5;
+      if (u < 1) { const k = u < 0.15 ? eOut(u / 0.15) : 1 - eIO((u - 0.15) / 0.85); lunge = -0.14 * k; lean = -0.12 * k; twist = 0.25 * k; }
       else this.act = null;
     } else if (!dead && this.act === 'cast') {
       const u = this.at / 0.7;
@@ -126,7 +148,7 @@ class Unit3 {
     if (!dead && this.hitT < 0.32) { const k = 1 - this.hitT / 0.32; lunge -= 0.24 * k * k; lean -= 0.2 * k; roll += 0.06 * k * Math.sin(this.hitT * 60); }
     // 맞는 순간 하얗게 번쩍
     const fl = this.flashT < 0.09 ? 1 - this.flashT / 0.09 : 0;
-    for (const m of this.mats) m.emissive.setScalar(fl * 0.85);
+    for (const m of this.mats) m.emissive.setScalar(fl * 0.2);
     // 보는 쪽: 겨눈 상대가 있으면 그쪽으로(카메라 쪽으로 조금 남겨), 없으면 맞은편을 본다
     let want = this.restYaw();
     if (this.aiming && !dead) { const a = Math.atan2(this.aimX - this.x, this.aimZ - this.z); want = Math.abs(a) > 150 * D2R ? Math.sign(a || this.dir) * 150 * D2R : a; want = lerp(want, Math.sign(want || this.dir) * 60 * D2R, 0.25); }
@@ -145,9 +167,9 @@ export class Stage3D {
   private units = new Map<string, Unit3>();
   private sun: THREE.DirectionalLight; private hemi: THREE.HemisphereLight; private fill: THREE.DirectionalLight;
   private ground: THREE.Mesh; private groundMat: THREE.MeshStandardMaterial; private backdrop: THREE.Mesh; private backMat: THREE.MeshBasicMaterial;
-  private arenaMat: THREE.MeshBasicMaterial; private wall: THREE.Group | null = null;
+  private arenaMat: THREE.MeshBasicMaterial; private wall: THREE.Group | null = null; private props = new THREE.Group();
   private blobGeo: THREE.BufferGeometry; private blobMat: THREE.MeshBasicMaterial; private ringMat: THREE.MeshBasicMaterial;
-  private dust: THREE.Points; private dustMat: THREE.PointsMaterial;
+  private dust: THREE.Points; private dustMat: THREE.PointsMaterial; private hazeMat!: THREE.MeshBasicMaterial;
   private t = 0; private shakeT = 9; private shakeMag = 0;
   private cam = { x: 0, z: 0, w: 15 }; private camSnap = true;
   private envKey = ''; private pm: THREE.PMREMGenerator;
@@ -184,7 +206,13 @@ export class Stage3D {
     // 그림(1792×576)의 가로세로 비에 맞춰 반지름 120 · 높이 60 · 둘레 90°. 그림의 지평선(아래 1/3쯤)이 눈높이에 오게 아래로 내려 단다
     const bg = new THREE.CylinderGeometry(120, 120, 60, 48, 1, true, Math.PI * 0.75, Math.PI * 0.5);
     this.backMat = new THREE.MeshBasicMaterial({ color: 0x808080, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false });
-    this.backdrop = new THREE.Mesh(bg, this.backMat); this.backdrop.position.set(0, 60 / 2 - 14, 0); this.backdrop.renderOrder = -10; this.scene.add(this.backdrop);
+    this.backdrop = new THREE.Mesh(bg, this.backMat); this.backdrop.position.set(0, 60 / 2 - 17.5, 0); this.backdrop.renderOrder = -10; this.scene.add(this.backdrop);
+    // 지평선 안개 띠: 땅 끝과 먼 풍경 그림이 만나는 자리를 안개 빛으로 덮어 이음매를 숨긴다(아래는 짙고 위로 갈수록 옅다)
+    { const cv = document.createElement('canvas'); cv.width = 4; cv.height = 64; const cx = cv.getContext('2d')!; const g = cx.createLinearGradient(0, 0, 0, 64);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.45)'); g.addColorStop(0.8, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,1)'); cx.fillStyle = g; cx.fillRect(0, 0, 4, 64);
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+      this.hazeMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false });
+      const haze = new THREE.Mesh(new THREE.CylinderGeometry(116, 116, 11, 48, 1, true, Math.PI * 0.7, Math.PI * 0.6), this.hazeMat); haze.position.set(0, 11 / 2 - 4.5, 0); haze.renderOrder = -9; this.scene.add(haze); }
     // 발밑 그림자(둥근 얼룩)·부대장 고리
     this.blobGeo = ag; this.blobMat = new THREE.MeshBasicMaterial({ map: radial('rgba(0,0,0,0.6)', 'rgba(0,0,0,0)', 0.2), transparent: true, depthWrite: false, toneMapped: false });
     this.ringMat = new THREE.MeshBasicMaterial({ map: ringTex(), transparent: true, depthWrite: false, toneMapped: false, color: 0xf0c75e });
@@ -193,6 +221,7 @@ export class Stage3D {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
       this.dustMat = new THREE.PointsMaterial({ map: radial('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 0.1), size: 0.09, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
       this.dust = new THREE.Points(g, this.dustMat); this.dust.frustumCulled = false; this.scene.add(this.dust); }
+    this.scene.add(this.props);
     parent.style.position = parent.style.position || 'relative';
     parent.insertBefore(canvas, parent.firstChild);
   }
@@ -200,12 +229,14 @@ export class Stage3D {
   /** 게임 캔버스와 같은 자리·크기로 맞춘다(화면 크기가 바뀔 때마다) */
   fit(game: HTMLCanvasElement): void {
     const s = this.canvas.style; s.width = game.style.width; s.height = game.style.height; s.marginLeft = game.style.marginLeft; s.marginTop = game.style.marginTop;
+    // 게임 캔버스가 3D 캔버스 위에 오게(자리를 잡은 요소는 그렇지 않은 요소 위에 그려진다)
+    if (game.style.position !== 'relative') { game.style.position = 'relative'; game.style.zIndex = '1'; }
   }
 
   private setEnv(key: string): void {
     const e = ENV[key] ?? ENV.plain; this.envKey = key;
     const hor = new THREE.Color(e.hor), sky = new THREE.Color(e.sky), soil = new THREE.Color(e.soil);
-    this.scene.fog = new THREE.FogExp2(hor, e.fog); this.renderer.setClearColor(hor); this.renderer.toneMappingExposure = e.exp;
+    this.scene.fog = new THREE.FogExp2(hor, e.fog); this.renderer.setClearColor(hor); this.hazeMat.color.copy(hor); this.renderer.toneMappingExposure = e.exp;
     this.sun.color.set(e.sun); this.sun.intensity = e.sunI; this.sun.position.set(e.sunDir[0] * 40, e.sunDir[1] * 40, e.sunDir[2] * 40); this.sun.target.position.set(0, 0, -1);
     this.hemi.color.copy(sky).lerp(new THREE.Color(0xffffff), 0.25); this.hemi.groundColor.copy(soil).lerp(new THREE.Color(0x806850), 0.3); this.hemi.intensity = e.hemi;
     this.dustMat.color.set(e.dust);
@@ -217,7 +248,7 @@ export class Stage3D {
       const old = this.scene.environment; this.scene.environment = this.pm.fromScene(es, 0.04).texture; old?.dispose(); g.dispose(); }
     // 바닥 그림
     const gk = e.ground; this.groundMat.color.set(0xffffff);
-    const useG = (t: THREE.Texture) => { if (this.envKey !== key) return; t.repeat.set(e.rep, e.rep); this.groundMat.map = t; this.groundMat.color.set(0xffffff); this.groundMat.needsUpdate = true; };
+    const useG = (t: THREE.Texture) => { if (this.envKey !== key) return; t.repeat.set(e.rep, e.rep); this.groundMat.map = t; this.groundMat.color.set(0xb4aea4).lerp(hor, 0.25); this.groundMat.needsUpdate = true; };
     const have = this.groundTex.get(gk);
     if (have) useG(have);
     else { this.groundMat.map = null; this.groundMat.color.copy(soil).multiplyScalar(1.6); this.groundMat.needsUpdate = true;
@@ -229,7 +260,7 @@ export class Stage3D {
         // 안개·빈 하늘 빛을 그림의 지평선 언저리 색에 맞춘다(땅 끝이 그림과 이어지게)
         try { const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(t.image as CanvasImageSource, 0, 0, 16, 16);
           const d = cx.getImageData(0, 10, 16, 2).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4;
-          const c = new THREE.Color().setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace); (this.scene.fog as THREE.FogExp2).color.copy(c); this.renderer.setClearColor(c); } catch { /* 못 재면 정해 둔 색 그대로 */ } }, undefined, () => { /* 없으면 지평선 빛 */ });
+          const c = new THREE.Color().setRGB(r / n / 255, g / n / 255, b / n / 255, THREE.SRGBColorSpace); (this.scene.fog as THREE.FogExp2).color.copy(c); this.renderer.setClearColor(c); this.hazeMat.color.copy(c); } catch { /* 못 재면 정해 둔 색 그대로 */ } }, undefined, () => { /* 없으면 지평선 빛 */ });
     }
   }
 
@@ -238,7 +269,7 @@ export class Stage3D {
     this.clear(); this.setEnv(terrain); this.camSnap = true; this.active = true; this.canvas.style.display = 'block';
     const kinds = [...new Set(specs.filter(s => !s.wall).map(s => s.kind))];
     const models = new Map<string, THREE.Group | null>();
-    await Promise.all(kinds.map(async k => { models.set(k, await loadModel(k)); }));
+    await Promise.all([...kinds.map(async k => { models.set(k, await loadModel(k)); }), this.scatter(terrain)]);
     if (!this.active) return;
     for (const s of specs) {
       if (s.wall) { this.buildWall(); continue; }
@@ -247,6 +278,35 @@ export class Stage3D {
     }
     // 오래 안 쓴 모델은 내려놓는다
     while (MODELS.size > KEEP) { const [k, p] = MODELS.entries().next().value as [string, Promise<THREE.Group | null>]; if (kinds.includes(k)) break; MODELS.delete(k); p.then(g => g && disposeModel(g)); }
+  }
+  /** 싸움터 둘레(뒤쪽·양옆)에 나무·바위 같은 물건을 흩어 놓는다. 자리는 지형 이름으로 정해져 늘 같다 */
+  private async scatter(terrain: string): Promise<void> {
+    this.props.clear();
+    const list = SCATTER[terrain] ?? []; const keys = list.map(e => e[0]);
+    // 이번 지형에 안 쓰는 물건은 내려놓는다
+    for (const [k, p] of [...PROPS.entries()]) if (!keys.includes(k)) { PROPS.delete(k); void p.then(g => g && disposeModel(g)); }
+    const models = await Promise.all(keys.map(k => loadProp(k)));
+    if (this.envKey !== terrain) return;
+    let seed = 7; for (const ch of terrain) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const spots: [number, number, number][] = [];
+    list.forEach(([key, n], i) => {
+      const model = models[i]; if (!model) return; const h = PROP_H[key] ?? 1.5; const big = h > 2.4;
+      for (let j = 0; j < n; j++) {
+        let x = 0, z = 0, ok = false;
+        for (let t = 0; t < 12 && !ok; t++) {
+          const side = rnd() < 0.3; // 열에 셋은 양옆, 나머지는 뒤쪽
+          // 큰 것(나무·천막·큰 바위)은 멀찍이 뒤에, 작은 것은 싸움터 가장자리에. 카메라가 낮아서 가까운 큰 물건은 병사를 가린다
+          if (side) { x = (rnd() < 0.5 ? -1 : 1) * ((big ? 17 : 13) + rnd() * 10); z = -6 + rnd() * 7; }
+          else { x = (rnd() - 0.5) * (big ? 64 : 46); z = -(big ? 13 : 7) - rnd() * (big ? 20 : 9); }
+          const rr = Math.max(1.2, h * 0.45); ok = spots.every(([px, pz, pr]) => Math.hypot(px - x, pz - z) > pr + rr); if (ok) spots.push([x, z, rr]);
+        }
+        if (!ok) continue;
+        const m = model.clone(true); const k = h * (0.82 + rnd() * 0.4); m.scale.setScalar(k); m.position.set(x, 0, z); m.rotation.y = rnd() * Math.PI * 2;
+        m.traverse(o => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = true; me.receiveShadow = false; } });
+        this.props.add(m);
+      }
+    });
   }
   /** 공성전의 성벽: 적 쪽(왼쪽)을 가로막은 돌담 */
   private wallX = -3;
@@ -295,7 +355,7 @@ export class Stage3D {
     const live = us.filter(u => u.deadT < 0 && !u.hidden);
     for (const u of live) { u.wx = lerp(u.wx, u.tx, 0.5); u.wz = lerp(u.wz, u.tz, 0.5); }
     for (let it = 0; it < 4; it++) for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
-      const a = live[i], b = live[j]; let dx = b.wx - a.wx, dz = (b.wz - a.wz) * 1.25; let d = Math.hypot(dx, dz); const min = (a.r + b.r) * 1.08;
+      const a = live[i], b = live[j]; let dx = b.wx - a.wx, dz = (b.wz - a.wz) * 1.25; let d = Math.hypot(dx, dz); const min = (a.r + b.r) * 1.3;
       if (d >= min) continue;
       if (d < 0.001) { dx = (a.dir || 1) * 0.01; dz = ((i + j) % 2 ? 1 : -1) * 0.02; d = Math.hypot(dx, dz); }
       const f = (min - d) * 0.5 / d; a.wx -= dx * f; a.wz -= dz * f / 1.25; b.wx += dx * f; b.wz += dz * f / 1.25;
@@ -312,15 +372,15 @@ export class Stage3D {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
     for (const u of live) { x0 = Math.min(x0, u.x); x1 = Math.max(x1, u.x); z0 = Math.min(z0, u.z); z1 = Math.max(z1, u.z); n++; }
     if (!n) { x0 = -4; x1 = 4; z0 = -1; z1 = 1; }
-    const aspect = this.W / this.H; const wantW = clamp(Math.max((x1 - x0) + 4.6, ((z1 - z0) + 5.2) * aspect * 0.62), 10.5, 21);
+    const aspect = this.W / this.H; const wantW = clamp(Math.max((x1 - x0) + 4.6, ((z1 - z0) + 5.2) * aspect * 0.62), 11.5, 22);
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const ck = this.camSnap ? 1 : 1 - Math.exp(-dt * 1.6); this.camSnap = false;
     this.cam.x = lerp(this.cam.x, cx, ck); this.cam.z = lerp(this.cam.z, cz, ck); this.cam.w = lerp(this.cam.w, wantW, ck);
     const hf = 2 * Math.atan(Math.tan(15 * D2R) * aspect); const dist = this.cam.w / (2 * Math.tan(hf / 2));
     let sx = 0, sy = 0; this.shakeT += dt; if (this.shakeT < 0.22) { const k = (1 - this.shakeT / 0.22) * this.shakeMag; sx = Math.sin(t * 91) * k; sy = Math.cos(t * 77) * k; }
     // 위 판(체력)·아래 판(대원 카드)에 가려지는 만큼 화면 가운데를 위로 옮긴다: 보는 점을 조금 아래로
-    const lookY = 1.0 - dist * 0.035;
-    this.camera.position.set(this.cam.x * 0.9 + sx, lookY + dist * 0.265 + sy, this.cam.z + dist * 0.964);
+    const lookY = 1.25 - dist * 0.03;
+    this.camera.position.set(this.cam.x * 0.9 + sx, lookY + dist * 0.158 + sy, this.cam.z + dist * 0.987);
     this.camera.lookAt(this.cam.x + sx, lookY + sy, this.cam.z);
     // 그림자 판은 싸우는 무리를 따라간다
     this.sun.target.position.set(this.cam.x, 0, this.cam.z); const e = ENV[this.envKey] ?? ENV.plain; this.sun.position.set(this.cam.x + e.sunDir[0] * 40, e.sunDir[1] * 40, this.cam.z + e.sunDir[2] * 40);

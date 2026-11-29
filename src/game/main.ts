@@ -96,3 +96,17 @@ if (new URLSearchParams(location.search).has('perf')) {
     }, 3000);
   });
 }
+
+// ?testbattle : 켜자마자 시험 전투를 연다(3D 전장 확인·속도 측정용). 앱에서는 adb shell am start … -e q "new&perf&testbattle"
+// 저장을 덮어쓰므로 개발 기기에서만 쓴다.
+if (new URLSearchParams(location.search).has('testbattle')) {
+  game.events.once('ready', () => setTimeout(() => {
+    /* eslint-disable @typescript-eslint/no-explicit-any */
+    const ui = game.scene.getScene('ui') as any; const g = ui?.g; if (!g) return;
+    ui.modal?.close(); ui.tutorial?.finish?.(); g.ledger.cash = 900000;
+    const site = g.squad.siteId as string; for (let i = 0; i < 3; i++) for (const c of (g.office(site) ?? [])) g.hire(0, c.cid);
+    for (const p of g.squad.people) { p.stats.maxHp = 220; p.stats.hp = 220; }
+    g.bands.push({ id: 'Btest', name: '시험 도적단', site, tier: 3, kind: 'bandit' });
+    g.attackBand(0); g.clock.speed = 1;
+  }, 3500));
+}

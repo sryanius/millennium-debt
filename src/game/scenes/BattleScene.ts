@@ -46,7 +46,7 @@ export class BattleScene extends Phaser.Scene {
   private depthOf(u: BattleUnit): number { return Math.max(0, Math.min(1, (u.y + ARENA.ry) / (ARENA.ry * 2))); }
   /** 깊이에 따른 크기 배율: 뒤 0.8배 ~ 앞 1.18배 */
   private persp(u: BattleUnit): number { return (0.8 + 0.38 * this.depthOf(u)) * F; }
-  private bg!: Phaser.GameObjects.Image; private bgFill!: Phaser.GameObjects.Rectangle; private bgWant = ''; private bgKey = '';
+  private bg!: Phaser.GameObjects.Image; private bgFill!: Phaser.GameObjects.Rectangle; private bgKey = '';
   private fxLayer!: Phaser.GameObjects.Container; private motes: { img: Phaser.GameObjects.Image; vx: number; vy: number; ph: number }[] = [];
   // 위 판
   private hud!: Phaser.GameObjects.Graphics; private hudKey = '';
@@ -210,22 +210,12 @@ export class BattleScene extends Phaser.Scene {
     if (this.use3d && this.stage) return Math.max(8, (u.wall ? this.stage.wallScreen(this.sp) : this.stage.screenOf(u.id, this.sp)).h);
     return (this.dots.get(u.id)?.bodyH ?? 40) * (u.wall ? 1 : this.persp(u));
   }
-  /** 싸우는 거점의 지형에 맞는 전장 그림(art/battle/<지형>.jpg). 공성전은 성벽 앞. 한 장씩만 올려 둔다(폰 그래픽 메모리) */
+  /** (3D 를 못 쓸 때의) 바탕색: 싸우는 거점의 지형 빛깔 */
   private drawFloor(): void {
-    const g = this.g; const sq = g.squads[g.battleSquad] ?? g.squad; const siteId = sq.siteId ?? (sq.pos.kind === 'road' ? sq.pos.to : null);
-    const key = this.battle?.kind === 'siege' ? 'siege' : siteId ? battleBgKey(g.world.map, g.world.site(siteId)) : 'plain';
+    const key = this.terrainKey();
     const FILL: Record<string, number> = { plain: 0x7f9a4c, farm: 0xd0a850, forest: 0x5a6a38, hills: 0x7a7038, mountain: 0x6a625a, swamp: 0x6a6238, shore: 0xd0b080, river: 0xa89a58, desert: 0xd8a868, snow: 0xdfe6ee, rift: 0x3a2c48, siege: 0xb08a58 };
     this.bgFill.setFillStyle(FILL[key] ?? 0x6a5a3a);
-    const tk = 'bfp_' + key; this.bgWant = tk;
-    const apply = () => {
-      if (this.bgWant !== tk || !this.textures.exists(tk)) return;
-      this.bg.setTexture(tk).setDisplaySize(W + 12, H + 8).setVisible(true);
-      if (this.bgKey && this.bgKey !== tk && this.textures.exists(this.bgKey)) this.textures.remove(this.bgKey);
-      this.bgKey = tk;
-    };
-    if (this.textures.exists(tk)) { apply(); return; }
-    this.bg.setVisible(false);
-    this.load.image(tk, 'art/battle/' + key + '.jpg'); this.load.once('complete', apply); this.load.start();
+    // 2D 전장 그림(art/battle)은 3D 전장으로 바뀌며 뺐다 — 3D 를 못 쓰는 기기에서는 지형 빛깔 바탕 위에서 싸운다
   }
   /** 전장 좌표 → 화면. 뒤쪽은 가로도 좁아져 땅이 멀어지는 느낌(사다리꼴) */
   private toScreen(u: BattleUnit): { x: number; y: number } { const k = 0.84 + 0.3 * this.depthOf(u); return { x: this.cx + u.x * this.sx * k, y: this.cy + u.y * this.sy }; }
@@ -270,10 +260,10 @@ export class BattleScene extends Phaser.Scene {
     this.tweens.add({ targets: t, alpha: 0, delay: 800, duration: 260, onComplete: () => t.destroy() });
   }
   /** 베는 빛 */
-  private slash(x: number, y: number, dir: number): void {
-    const s = this.add.image(x, y, 'fx_slash').setScale(FX_S * 0.5 * F).setBlendMode(Phaser.BlendModes.ADD).setAngle(dir > 0 ? Phaser.Math.Between(-30, 10) : Phaser.Math.Between(150, 190)).setFlipY(dir < 0);
+  private slash(x: number, y: number, dir: number, k = 1): void {
+    const s = this.add.image(x, y, 'fx_slash').setScale(FX_S * 0.5 * F * k).setBlendMode(Phaser.BlendModes.ADD).setAngle(dir > 0 ? Phaser.Math.Between(-30, 10) : Phaser.Math.Between(150, 190)).setFlipY(dir < 0);
     this.fxLayer.add(s);
-    this.tweens.add({ targets: s, scale: FX_S * 1.25 * F, angle: s.angle + 40 * dir, alpha: 0, duration: 230, ease: 'Cubic.easeOut', onComplete: () => s.destroy() });
+    this.tweens.add({ targets: s, scale: FX_S * 1.25 * F * k, angle: s.angle + 40 * dir, alpha: 0, duration: 230, ease: 'Cubic.easeOut', onComplete: () => s.destroy() });
   }
   /** 맞은 자리: 불티 + 발밑 먼지 + 피해 숫자 */
   private impact(x: number, y: number, footY: number, dmg: number, big: boolean, dir: number): void {
@@ -424,9 +414,9 @@ export class BattleScene extends Phaser.Scene {
           const q = this.posOf(t); const th = this.tall(t); s3?.attack(u.id);
           if (u.range > 0) {
             const magic = /마법|사제|mage/.test(u.job);
-            const img = this.add.image(p.x, p.y - top * 0.6, magic ? 'fx_orb' : 'fx_arrow').setScale(FX_S * (magic ? 1.5 : 1.1) * F).setOrigin(magic ? 0.5 : 0.9, 0.5).setDepth(8); if (magic) img.setBlendMode(Phaser.BlendModes.ADD);
+            const img = this.add.image(p.x, p.y - top * 0.6, magic ? 'fx_orb' : 'fx_arrow').setScale(FX_S * (magic ? 1.5 : 1.1) * F * (s3 ? Math.max(1, top / (46 * F)) : 1)).setOrigin(magic ? 0.5 : 0.9, 0.5).setDepth(8); if (magic) img.setBlendMode(Phaser.BlendModes.ADD);
             this.shots.push({ img, x0: p.x, y0: p.y - top * 0.6, x1: q.x, y1: q.y - th * 0.55, t0: this.now, magic }); AUDIO.sfx('shoot', 0.09);
-          } else this.slash(q.x, q.y - th * 0.5, q.x >= p.x ? 1 : -1);
+          } else this.slash(q.x, q.y - th * 0.5, q.x >= p.x ? 1 : -1, s3 ? Math.max(1, th / (46 * F)) : 1);
         }
       }
       d.prevFlash = u.flash;
