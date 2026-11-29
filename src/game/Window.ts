@@ -81,7 +81,7 @@ export class Window extends Phaser.GameObjects.Container {
     this.bw = w; this.bh = h; this.titleStr = title; this.closable = opts.closable !== false;
     const skin = hasSkin(scene);
     // 뒤 판: 화면 전체를 살짝 어둡게. 닫을 수 있는 창은 바깥을 누르면 닫힌다
-    const back = scene.add.rectangle(-x, -y - 12, W, H + 24, 0x0c0906, 0.5).setOrigin(0).setInteractive();
+    const back = scene.add.rectangle(-x, -y - 12, W, H + 24, 0x0c0906, 0.74).setOrigin(0).setInteractive();
     back.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     back.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (this.closable && isTap(p)) this.close(); });
     // 금테(6px) 만큼 아래로 늘려 그린다: 창마다 "bh - 24" 같은 아래쪽 글이 테두리에 잘리지 않게
@@ -115,6 +115,17 @@ export class Window extends Phaser.GameObjects.Container {
   }
   small(x: number, y: number, s: string, style: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}): Phaser.GameObjects.Text {
     const t = this.scene.add.text(x, y, s, { ...TEXT_SMALL, ...style }); this.content.add(t); return t;
+  }
+  /** 폭(maxW)을 넘으면 뒤를 줄이고 … 을 붙이는 한 줄 글 */
+  fit(x: number, y: number, s: string, maxW: number, style: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {}, big = false): Phaser.GameObjects.Text {
+    const t = big ? this.text(x, y, s, style) : this.small(x, y, s, style); let cut = s;
+    while (t.width > maxW && cut.length > 1) { cut = cut.slice(0, -1); t.setText(cut + '…'); }
+    return t;
+  }
+  /** 거점 그림(art/sites.webp 의 칸). 칸 아래 가운데가 x,y */
+  siteArt(x: number, y: number, size: number, frame: number): void {
+    if (!this.scene.textures.exists('sites')) return;
+    this.content.add(this.scene.add.image(x, y, 'sites', frame).setOrigin(0.5, 1).setScale(size / 144));
   }
   button(x: number, y: number, label: string, onClick: () => void, o: ButtonOpts = {}): Phaser.GameObjects.Container {
     const b = makeButton(this.scene, x, y, label, onClick, o); this.content.add(b); return b;
@@ -183,6 +194,28 @@ export class Window extends Phaser.GameObjects.Container {
     r.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     r.on('pointerup', (p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (isTap(p)) { AUDIO.sfx('click'); onTap(); } });
     return r;
+  }
+  /**
+   * 카드 목록(성 안 명령): 왼쪽에 얼굴(초상 키 · '@부대장 id' · 아이콘 id)이 든 카드를 cols 칸으로 놓는다. 제목 + 한 줄 설명.
+   * 각 항목 가운데를 marks 'menu0'…, 'menu:<mark 또는 label>' 에 남긴다. 돌려주는 값은 목록 아래 끝 y.
+   */
+  cardMenu(items: { label: string; sub?: string; face?: string; icon?: string; mark?: string; onClick?: () => void; disabled?: boolean }[], o: { x?: number; y?: number; w?: number; cols?: number; h?: number; gap?: number } = {}): number {
+    const x = o.x ?? 6, y = o.y ?? 4, cols = o.cols ?? 2, h = o.h ?? 26, gap = o.gap ?? 4;
+    const full = o.w ?? this.bw - 12 - (hasSkin(this.scene) ? 4 : 0); const bw = Math.floor((full - gap * (cols - 1)) / cols);
+    items.forEach((it, i) => {
+      const bx = x + (i % cols) * (bw + gap), by = y + Math.floor(i / cols) * (h + gap);
+      const b = this.button(bx, by, '', it.onClick ?? (() => {}), { w: bw, h, disabled: it.disabled });
+      const av = h - 6; let tx = bx + 7;
+      if (it.face) {
+        const img = it.face.startsWith('@') ? faceAvatar(this.scene, bx + 3, by + 3, av, it.face.slice(1)) : faceAvatar(this.scene, bx + 3, by + 3, av, it.face);
+        if (img) { if (it.disabled) img.setAlpha(0.4); this.content.add(img); tx = bx + av + 8; }
+      } else if (it.icon) { this.item(bx + 3, by + 3, av, it.icon); tx = bx + av + 8; }
+      this.text(tx, by + (it.sub ? 2 : h / 2 - 7.5), it.label, { fontStyle: '700', color: it.disabled ? '#8a8378' : C.white });
+      if (it.sub) this.small(tx, by + h - 12.5, it.sub, { color: it.disabled ? '#6a6258' : C.paperDark });
+      void b;
+      this.mark('menu' + i, bx + bw / 2, by + h / 2); this.mark('menu:' + (it.mark ?? it.label), bx + bw / 2, by + h / 2);
+    });
+    return y + Math.ceil(items.length / cols) * (h + gap);
   }
   /**
    * 단추 목록(거점 명령 등). cols 칸으로 나눠 놓고, 각 항목 가운데를 marks 'menu0'… 에 남긴다.

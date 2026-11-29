@@ -4,6 +4,7 @@ import { BALANCE } from '../../core/balance';
 import { CIVIL_JOB_LABEL } from '../../core/board';
 import { GameClock } from '../../core/clock';
 import { Game, fmt, goodName, type GameMessage } from '../../core/game';
+import { GOODS } from '../../core/goods';
 import { INCOME_LABEL, INCOME_SOURCES } from '../../core/ledger';
 import { KIND_LABEL, hasMarket, isTown } from '../../core/world';
 import { attackOf, defenseOf, levelOf } from '../../core/squad';
@@ -11,7 +12,7 @@ import { shortName } from '../formationView';
 import { GameClock as Clock } from '../../core/clock';
 import { FULL_H, FULL_W, TITLE_H, Window, makeButton } from '../Window';
 import { saveGame, startNewGame } from '../save';
-import { C, H, K, REGION_COLOR, TEXT, TEXT_SMALL, W, portraitKey, unitFrame } from '../theme';
+import { C, H, K, REGION_COLOR, TEXT, TEXT_SMALL, W, portraitKey, siteIcon, unitFrame } from '../theme';
 import type { MapScene } from './MapScene';
 import type { BattleScene } from './BattleScene';
 import { openCollector as openCollector2, openContract, openEquip, openHospital, openMilitary as openMilitary2, openRoster, openShop } from '../windows2';
@@ -42,6 +43,7 @@ export class UIScene extends Phaser.Scene {
   // 갱신 대상
   private dateText!: Phaser.GameObjects.Text; private dueText!: Phaser.GameObjects.Text; private clockGfx!: Phaser.GameObjects.Graphics;
   private debtText!: Phaser.GameObjects.Text; private cashText!: Phaser.GameObjects.Text; private regionText!: Phaser.GameObjects.Text;
+  private regionPill: Phaser.GameObjects.NineSlice | null = null;
   private speedBtn!: Phaser.GameObjects.Container; private msgText!: Phaser.GameObjects.Text; private msgBg!: Phaser.GameObjects.Rectangle;
   private slots: { bg: Phaser.GameObjects.Rectangle; frame: Phaser.GameObjects.NineSlice | null; name: Phaser.GameObjects.Text; state: Phaser.GameObjects.Text; face: Phaser.GameObjects.Image | null; bars: Phaser.GameObjects.Graphics; lock: Phaser.GameObjects.Text; x: number; y: number; barKey: string; stateKey?: string }[] = [];
   private clockKey = -1;
@@ -145,7 +147,8 @@ export class UIScene extends Phaser.Scene {
     const w = 104; this.panel(W - w - 2, H - 30, w, 28);
     this.debtText = this.add.text(W - w + 4, H - 27, '', { ...TEXT_SMALL, color: '#e2a08a' });
     this.cashText = this.add.text(W - w + 4, H - 17, '', { ...TEXT_SMALL, color: C.white });
-    this.regionText = this.add.text(W - 4, TR_H + 6, '', { ...TEXT_SMALL, color: C.gold, stroke: '#1a1c2c', strokeThickness: 2 }).setOrigin(1, 0);
+    this.regionPill = hasSkin(this) ? nine(this, W - 60, TR_H + 5, 58, 13, 'sk_pill') : null;
+    this.regionText = this.add.text(W - 8, TR_H + 6.5, '', { ...TEXT_SMALL, fontStyle: '700', color: C.gold }).setOrigin(1, 0);
     const hit = this.add.rectangle(W - w - 2, H - 30, w, 28).setOrigin(0).setInteractive({ useHandCursor: true });
     hit.on('pointerup', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => { ev.stopPropagation(); if (!this.busy) this.openLedger(); });
   }
@@ -232,7 +235,7 @@ export class UIScene extends Phaser.Scene {
     const s = this.g.world.site(id); const sq = this.g.squad; const here = sq.siteId === id;
     const region = this.g.world.regions.get(s.region)?.name ?? '';
     const eta = this.g.eta(this.g.selected, id);
-    const items: { label: string; onClick?: () => void; disabled?: boolean }[] = [];
+    const items: { label: string; sub?: string; face?: string; icon?: string; mark?: string; onClick?: () => void; disabled?: boolean }[] = [];
     let close = () => {};
     const town = here && isTown(s);
     if (town) {
@@ -241,16 +244,16 @@ export class UIScene extends Phaser.Scene {
       if (band) items.push({ label: band.name + ' 공격 (×' + (3 + band.tier * 2) + ')', onClick: () => { close(); this.g.attackBand(this.g.selected); } }, { label: '거점 정보', onClick: () => this.openSiteInfo(id) });
       // 원작의 거점 명령(GDD §7.1.1)
       items.push(
-        { label: '용병 고용 (계약소)', onClick: () => openContract(this, id) },
-        { label: '민사게시판', onClick: () => this.openBoard(id) },
-        { label: '부대원 편성', onClick: () => openRoster(this) },
-        { label: '군사게시판', onClick: () => this.openMilitary(id) },
-        { label: '병기 편성', onClick: () => openEquip(this) },
-        { label: '교역소에 감', onClick: () => this.openMarket(id), disabled: !hasMarket(s) },
-        { label: '상점에 감', onClick: () => this.openShops(id) },
-        { label: '건축', onClick: () => openBuild(this, id) },
-        { label: '술집에 감', onClick: () => openTavern(this, id) },
-        { label: '병원에 감', onClick: () => openHospital(this, id) },
+        { label: '계약소', mark: '용병 고용', sub: '용병 고용 · 해고', face: 'recruiter', onClick: () => openContract(this, id) },
+        { label: '민사 게시판', mark: '민사게시판', sub: '배달 · 심부름 의뢰', face: 'clerk', onClick: () => this.openBoard(id) },
+        { label: '부대원 편성', sub: '대열 · 자리 · 태세', face: '@' + sq.id, onClick: () => openRoster(this) },
+        { label: '군사 게시판', mark: '군사게시판', sub: '도적 토벌령', face: 'officer', onClick: () => this.openMilitary(id) },
+        { label: '병기 편성', sub: '장비 보기 · 되팔기', icon: 'w2', onClick: () => openEquip(this) },
+        { label: '교역소', sub: hasMarket(s) ? '상품 사고팔기' : '이 성에는 없다', face: 'trader', onClick: () => this.openMarket(id), disabled: !hasMarket(s) },
+        { label: '상점', sub: '무기 · 갑옷 · 약 · 도구', face: 'shopkeeper', onClick: () => this.openShops(id) },
+        { label: '건축 길드', sub: '성벽 공사', face: 'guildmaster', onClick: () => openBuild(this, id) },
+        { label: '술집', sub: '소문 · 공연 · 임무', face: 'innkeeper', onClick: () => openTavern(this, id) },
+        { label: '병원', sub: '치료', face: 'healer', onClick: () => openHospital(this, id) },
       );
     } else if (!here && this.g.enemyHeld.has(id)) {
       items.push({ label: '탈환 공성' + (eta === null ? ' (길 없음)' : ' (' + Math.ceil(eta) + '일)'), disabled: eta === null, onClick: () => { if (this.g.move(this.g.selected, id)) close(); } });
@@ -260,7 +263,7 @@ export class UIScene extends Phaser.Scene {
       items.push({ label: band.name + ' 공격 (×' + (3 + band.tier * 2) + ')', onClick: () => { close(); this.g.attackBand(this.g.selected); } });
       items.push({ label: '거점 정보', onClick: () => this.openSiteInfo(id) });
     } else if (here && hasMarket(s)) {
-      items.push({ label: '교역소에 감', onClick: () => this.openMarket(id) });
+      items.push({ label: '교역소', onClick: () => this.openMarket(id) });
       items.push({ label: '체재', onClick: () => { this.g.stay(this.g.selected); close(); } });
     } else {
       const band = this.g.bandAt(id);
@@ -272,11 +275,17 @@ export class UIScene extends Phaser.Scene {
       if (sq.order === 'move') items.push({ label: '선택 부대 정지', onClick: () => { this.g.stay(this.g.selected); close(); } });
     }
     const cols = town ? 2 : 1; const rows = Math.ceil(items.length / cols);
-    const ww = town ? 320 : 250; const hh = TITLE_H + 2 + 4 + rows * 26 + 30;
+    const HEAD = 38; const rowH = town ? 30 : 26;
+    const ww = town ? 340 : 260; const hh = TITLE_H + 2 + HEAD + 4 + rows * rowH + 26;
     const enemy = this.g.enemyHeld.has(id) ? ' · 적 점령' : '';
+    // 제목은 «이름 (종류 · 지역)» 그대로 둔다(안내가 이 모양으로 창을 알아본다)
     const w = this.win(ww, hh, s.name + ' (' + KIND_LABEL[s.kind] + ' · ' + region + ')' + enemy);
     close = () => w.close();
-    const end = w.menu(items, { cols, h: 22 });
+    // 머리: 거점 그림 + 지배·인구
+    w.card(6, 4, ww - 16, HEAD - 4, enemy ? 'red' : ''); w.siteArt(30, HEAD - 2, 40, siteIcon(s.kind, s.size));
+    w.text(58, 6, KIND_LABEL[s.kind] + (s.kind === 'castle' ? ' · 규모 ' + s.size : '') + ' · ' + region, { fontStyle: '700', color: C.white });
+    w.fit(58, 21, '지배 ' + this.g.siteStatus(s) + (s.population ? ' · 인구 ' + fmt(s.population) : ''), ww - 76, { color: C.paperDark });
+    const end = town ? w.cardMenu(items, { y: HEAD + 4, cols, h: 26 }) : w.menu(items, { y: HEAD + 4, cols, h: 22 });
     const foot = (here ? '선택 부대 ' + sq.name + '가 여기 있다' : sq.name + '가 ' + (sq.siteId ? this.g.world.site(sq.siteId).name : '이동 중') + '에서 출발');
     w.small(6, end + 2, foot, { color: C.paperDark, wordWrap: { width: ww - 16 } });
   }
@@ -286,7 +295,7 @@ export class UIScene extends Phaser.Scene {
     w.text(6, 4, KIND_LABEL[s.kind] + (s.kind === 'castle' ? ' 규모 ' + s.size : '') + ' · ' + (this.g.world.regions.get(s.region)?.name ?? ''));
     w.text(6, 20, '지배: ' + this.g.siteStatus(s));
     if (s.population) w.text(6, 36, '인구: ' + fmt(s.population));
-    w.small(6, 54, (s.specialty ?? '').slice(0, 80), { color: C.paperDark, wordWrap: { width: 264 } });
+    { const sp = GOODS.filter(gd => gd.home.includes(s.region)).map(gd => gd.name); w.small(6, 54, sp.length ? '이 지역 특산품: ' + sp.join(' · ') + ' (여기서 싸다)' : '', { color: C.paperDark, wordWrap: { width: 264 } }); }
     w.small(6, 84, '시설: ' + (isTown(s) ? '교역소 · 상점 · 계약소 · 민사/군사 게시판' : hasMarket(s) ? '교역소' : '없음'), { color: C.grey, wordWrap: { width: 264 } });
   }
 
@@ -357,7 +366,7 @@ export class UIScene extends Phaser.Scene {
       if (!b.quests.length) w.small(8, 46, '남은 의뢰가 없다. 며칠 뒤 다시 오자.', { color: C.grey });
       b.quests.forEach((q, i) => {
         const y = 44 + i * 26; const to = this.g.world.site(q.to);
-        w.rect(4, y, 458, 24, C.panelLight, i % 2 === 0 ? 0.45 : 0.25);
+        w.card(4, y, 458, 24).setAlpha(0.8);
         w.text(cols[0], y + 5, CIVIL_JOB_LABEL[q.job]);
         w.small(cols[1], y + 7, to.name + '(' + (this.g.world.regions.get(to.region)?.name ?? '').slice(0, 2) + ')');
         w.small(cols[2], y + 7, (q.deadline - this.g.day) + '일(' + q.travelDays + ')');
@@ -416,11 +425,11 @@ export class UIScene extends Phaser.Scene {
       w.clearBody(); rows = build();
       const cols = [8, 56, 100, 232, 278];
       ['누가', '일', '목적지', '기한', '보수'].forEach((h, i) => w.small(cols[i], 3, h, { color: C.grey }));
-      if (!rows.length) w.small(8, LY + 4, '맡은 의뢰가 없다. 성의 «민사게시판»·«군사게시판»에서 «수락»하자.', { color: C.grey, wordWrap: { width: 440 } });
+      if (!rows.length) w.small(8, LY + 4, '맡은 의뢰가 없다. 성의 «민사 게시판»·«군사 게시판»에서 «수락»하자.', { color: C.grey, wordWrap: { width: 440 } });
       off = Math.min(off, Math.max(0, rows.length - VIS));
       rows.slice(off, off + VIS).forEach((r, k) => {
         const y = LY + k * ROWH;
-        w.rect(4, y, 454, ROWH - 2, C.panelLight, (off + k) % 2 === 0 ? 0.45 : 0.25);
+        w.card(4, y, 454, ROWH - 2).setAlpha(0.8);
         if (confirm === r) { // 포기 확인
           w.small(cols[0], y + 6, r.what + ' → ' + r.where + ' 의뢰를 포기할까? ' + (r.fee ? '위약금 ' + fmt(r.fee) + '골' : '위약금 없음'), { color: C.red });
           w.button(336, y + 1, '포기한다', () => { r.drop(); confirm = null; render(); }, { w: 60, h: 20, color: 0x5a3a2a });
@@ -489,7 +498,7 @@ export class UIScene extends Phaser.Scene {
     // 대원 카드: 3칸 × 3줄 (얼굴 · 이름 · 직업 단계 · 체력 · 피로)
     y = Math.max(y + 3, 86);
     w.small(RX, y, '대원 ' + sq.members.length + ' / 8', { fontStyle: '800', color: C.gold }); y += 13;
-    if (!sq.members.length) w.small(RX, y + 2, '아직 대원이 없다 — 마을의 «용병 고용»에서 뽑는다', { color: C.grey });
+    if (!sq.members.length) w.small(RX, y + 2, '아직 대원이 없다 — 성의 «계약소»에서 뽑는다', { color: C.grey });
     const CH = 23;
     sq.members.slice(0, 8).forEach((p, k) => {
       const x = RX + (k % 3) * (TW + GAP), cy = y + Math.floor(k / 3) * (CH + 3); const hurt = p.stats.hp < p.stats.maxHp * 0.5;
@@ -506,15 +515,22 @@ export class UIScene extends Phaser.Scene {
   }
   private openLedger(): void {
     if (this.modal) return;
-    const l = this.g.ledger; const w = this.win(280, 170, '장부');
-    w.text(6, 4, '부채  ' + fmt(l.debt) + '골', { color: C.red });
-    w.text(6, 18, '소지금  ' + fmt(l.cash) + '골', { color: C.white });
-    w.small(6, 36, '지금까지 갚은 돈 ' + fmt(l.repaid) + '  ·  미납 ' + l.missed + '회', { color: C.paperDark });
-    INCOME_SOURCES.forEach((s, i) => w.small(6, 50 + i * 10, INCOME_LABEL[s] + '으로 번 돈  ' + fmt(l.earned[s]), { color: s === l.endingSource && l.earned[s] > 0 ? C.gold : C.paper }));
-    w.small(150, 50, '상품 매입 ' + fmt(l.spent.goods), { color: C.grey });
+    const l = this.g.ledger; const w = this.win(330, 204, '장부');
+    // 위: 남은 빚 · 소지금 카드, 그 아래 갚은 정도
+    w.card(6, 4, 153, 34, 'red'); w.small(13, 7, '남은 빚', { color: '#ffb9a6' }); w.text(13, 17, fmt(l.debt) + '골', { fontStyle: '800', color: C.white });
+    w.card(163, 4, 153, 34, 'gold'); w.small(170, 7, '소지금', { color: C.gold }); w.text(170, 17, fmt(l.cash) + '골', { fontStyle: '800', color: C.white });
+    const paid = Math.max(0, Math.min(1, 1 - l.debt / BALANCE.startDebt));
+    w.small(8, 43, '갚은 돈 ' + fmt(l.repaid) + '골 · 미납 ' + l.missed + '회', { color: C.paperDark }); w.bar(150, 46, 166, 5, paid, 0xf0c75e);
+    // 번 돈: 길마다 막대(가장 많이 번 길은 금색)
+    w.small(8, 58, '번 돈', { color: C.grey }); const top = Math.max(1, ...INCOME_SOURCES.map(s => l.earned[s]));
+    INCOME_SOURCES.forEach((s, i) => { const y = 70 + i * 13; const best = s === l.endingSource && l.earned[s] > 0;
+      w.small(8, y, INCOME_LABEL[s], { color: best ? C.gold : C.paper }); w.bar(38, y + 3, 96, 5, l.earned[s] / top, best ? 0xf0c75e : 0x7fd05a); w.small(140, y, fmt(l.earned[s]) + '골', { color: best ? C.gold : C.paperDark }); });
+    // 나가는 돈
     const wages = this.g.squads.reduce((a, s) => a + s.wages, 0); const toWage = this.g.clock.day === 1 ? 0 : BALANCE.daysPerMonth - this.g.clock.day + 1;
-    w.small(150, 60, '급료 ' + fmt(wages) + '/월 (' + (toWage ? toWage + '일 뒤' : '오늘') + ')', { color: wages > l.cash ? C.red : C.grey });
-    w.small(6, 106, '집행관은 상환일에 스스로 온다. 추가 상환은 그때. 급료는 매달 1일.', { color: C.grey });
+    w.small(206, 58, '나가는 돈', { color: C.grey });
+    w.card(204, 69, 112, 28, wages > l.cash ? 'red' : ''); w.small(210, 72, '급료 (' + (toWage ? toWage + '일 뒤' : '오늘') + ')', { color: C.paperDark }); w.small(210, 83, fmt(wages) + '골 / 월', { fontStyle: '700', color: wages > l.cash ? '#ffb9a6' : C.white });
+    w.card(204, 100, 112, 28); w.small(210, 103, '상품 매입(누적)', { color: C.paperDark }); w.small(210, 114, fmt(l.spent.goods) + '골', { fontStyle: '700', color: C.white });
+    w.small(8, 140, '집행관은 상환일(7·14·21·28일)에 스스로 온다. 더 갚는 것도 그때.', { color: C.grey, wordWrap: { width: 300 } });
     w.button(w.bw - 104, w.bodyH - 28, '요새 보고', () => { w.close(); openForts(this); }, { w: 92, h: 22 });
     w.button(w.bw - 200, w.bodyH - 28, '시세 수첩', () => openNotebook(this), { w: 92, h: 22 });
   }
@@ -650,7 +666,7 @@ ${webgl ? 'WebGL' : '캔버스'} ${this.game.canvas.width}×${this.game.canvas.h
     this.dueText.setText(due === 0 ? '오늘 상환일!' : '상환까지 ' + due + '일'); if (this.dueText.style.color !== dueCol) this.dueText.setColor(dueCol);
     this.speedBtn.getAt<Phaser.GameObjects.Text>(1).setText(c.speed === 0 ? '멈춤' : '▶' + c.speed);
     // 재정
-    this.regionText.setText(g.world.regions.get(this.map.regionId)?.name ?? '');
+    { const rn = g.world.regions.get(this.map.regionId)?.name ?? ''; if (this.regionText.text !== rn) { this.regionText.setText(rn); if (this.regionPill) { const pw = this.regionText.width + 12; this.regionPill.setPosition(W - 2 - pw, TR_H + 5).setSize(pw * K, 13 * K); } } }
     this.debtText.setText('부채 ' + fmt(g.ledger.debt));
     this.cashText.setText('소지 ' + fmt(g.ledger.cash) + '골');
     // 부대 카드
@@ -685,7 +701,9 @@ ${webgl ? 'WebGL' : '캔버스'} ${this.game.canvas.width}×${this.game.canvas.h
     if (this.miniBlockedKey !== [...g.blocked].join(',')) this.drawMini();
     // 축소 지도의 현재 화면 틀
     const cam = this.map.cameras.main; const sc = this.miniScale;
-    this.miniView.setPosition(4 + cam.worldView.x * sc, 4 + cam.worldView.y * sc).setSize(Math.max(2, cam.worldView.width * sc), Math.max(2, cam.worldView.height * sc));
+    { // 보이는 범위 네모: 지도 밖(바다 채움)까지 보일 때는 작은 지도 안으로 자른다
+      const mm = this.g.world.map!; const v = cam.worldView; const x0 = Math.max(0, v.x), y0 = Math.max(0, v.y), x1 = Math.min(mm.width, v.right), y1 = Math.min(mm.height, v.bottom);
+      this.miniView.setPosition(4 + x0 * sc, 4 + y0 * sc).setSize(Math.max(2, (x1 - x0) * sc), Math.max(2, (y1 - y0) * sc)); }
     // 소리: 곡 고르기, 돈 들고 남, 집행관·이벤트 알림
     AUDIO.play(g.ending ? 'ending' : g.battle ? 'battle' : 'field');
     const cash = g.ledger.cash; if (this.lastCash !== null && cash !== this.lastCash) AUDIO.sfx(cash > this.lastCash ? 'coin' : 'pay', 0.15); this.lastCash = cash;

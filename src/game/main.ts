@@ -22,7 +22,7 @@ const game = new Phaser.Game({
   pixelArt: false, // 손그림 풍: 그림·글자를 부드럽게 줄이고 늘린다
   antialias: true,
   roundPixels: false,
-  backgroundColor: '#101010',
+  transparent: true, // 전투 때 바로 뒤에 깔린 3D 캔버스(battle3d.ts)가 비쳐 보이게. 바탕색은 index.html 의 #101010
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   input: { activePointers: 3 },
   scene: [BootScene, MapScene, UIScene, BattleScene],

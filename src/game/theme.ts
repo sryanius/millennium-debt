@@ -3,13 +3,20 @@
  * 설계 해상도. 큰 화면(PC)은 640×360 으로 넓혀 글자·패널이 화면에서 차지하는 비율을 줄이고 지도를 더 보여 준다.
  * 폰처럼 작은 화면은 480×270(글자·버튼이 상대적으로 크다). 시작할 때 한 번 정한다.
  */
-const BIG = typeof window !== 'undefined' && Math.min(window.innerWidth / 640, window.innerHeight / 360) >= 1.45;
-export const W = BIG ? 640 : 480;
+const HAS_WIN = typeof window !== 'undefined';
+/** 가로로 든 화면의 긴 변·짧은 변(세로로 든 채 켜도 가로 기준으로 잡는다) */
+const VW = HAS_WIN ? Math.max(window.innerWidth, window.innerHeight) : 480, VH = HAS_WIN ? Math.min(window.innerWidth, window.innerHeight) : 270;
+const BIG = HAS_WIN && Math.min(VW / 640, VH / 360) >= 1.45;
 export const H = BIG ? 360 : 270;
+/**
+ * 길쭉한 화면(요즘 폰 19.5:9 ~ 21:9)은 가로를 넓혀 좌우 검은 띠를 없앤다(2026-11-29). 16:9 보다 좁은 화면은 480(큰 화면 640) 그대로.
+ * 화면 배치는 전부 W 기준(오른쪽 판은 W 에서 빼서)이라 넓어져도 맞는다.
+ */
+export const W = Math.round(H * Math.min(Math.max(VW / VH, 16 / 9), 21.5 / 9) / 2) * 2;
 /** HD 렌더 배율: 설계는 480×270, 캔버스는 ×K(1440×810). UI 카메라를 K배로 두어 좌표는 그대로 쓴다. */
 export const K = 3;
 /** 초상 파일 키(public/art/portraits/<key>.png) */
-export const PORTRAIT_KEYS = ['kael', 'brok', 'phoebe', 'ella', 'liesel', 'durin', 'tobias', 'rohan', 'oswin', 'shopkeeper', 'innkeeper', 'officer', 'clerk', 'guildmaster', 'healer', 'herald', 'alaric', 'isolde', 'leon', 'empress'];
+export const PORTRAIT_KEYS = ['kael', 'brok', 'phoebe', 'ella', 'liesel', 'durin', 'tobias', 'rohan', 'oswin', 'shopkeeper', 'innkeeper', 'officer', 'clerk', 'guildmaster', 'healer', 'herald', 'alaric', 'isolde', 'leon', 'empress', 'recruiter', 'trader'];
 /** 대사 창의 초상 이름 → 파일 키 */
 export function portraitKey(label: string): string | null {
   const t = label;
@@ -52,6 +59,8 @@ export const UNIT_FRAME: Record<string, number> = {
   sword: 6, heavy: 7, ironclad: 8, crossbow: 9, longbow: 10, mage: 11, merchant: 12, bard: 13, mason: 14, spear: 15, axe: 16, cavalry: 17, horsearcher: 18, slinger: 19, ranger: 20, healer: 21, dancer: 22, carpenter: 23, scribe: 24,
   bandit: 25, banditArcher: 26, banditBoss: 27, rebel: 28, rebelCrossbow: 29, rebelCaptain: 30, priest: 31, escort: 32, golem: 33, spearman: 34,
 };
+/** 프레임 번호 → 병사 키(3D 모델 파일 이름 art/models/<키>.glb) */
+export const UNIT_KEYS: string[] = Object.entries(UNIT_FRAME).sort((x, y) => x[1] - y[1]).map(e => e[0]);
 /** 전투 대원 → 프레임. 적은 직업 이름으로 */
 export function unitFrame(job: string, side: 'ally' | 'enemy', leaderId?: string, ranged = false): number {
   if (leaderId && UNIT_FRAME[leaderId] !== undefined) return UNIT_FRAME[leaderId];

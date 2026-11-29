@@ -8,8 +8,8 @@
   --c-place: #2F72A0; --c-mon: #B0435B; --c-item: #8F6C0E;
   --good: #357F56; --warn: #B0611F;
   --shadow: 0 1px 2px rgba(30, 24, 18, .06), 0 4px 14px rgba(30, 24, 18, .05);
-  --mono: "IBM Plex Mono", "IBM Plex Sans KR", ui-monospace, monospace;
-  --serif: "Gowun Batang", "Nanum Myeongjo", Georgia, serif;
+  --mono: Pretendard, "IBM Plex Mono", ui-monospace, monospace;
+  --serif: Pretendard, "Gowun Batang", Georgia, serif;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -38,7 +38,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--ground); color: var(--body);
-  font-family: "IBM Plex Sans KR", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  font-family: Pretendard, "IBM Plex Sans KR", system-ui, -apple-system, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
   font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased;
 }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right)) 96px max(20px, env(safe-area-inset-left)); }
@@ -118,7 +118,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .nt > span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .num { font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--body); white-space: nowrap;
   display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
-.num i { font-family: "IBM Plex Sans KR", system-ui, sans-serif; font-style: normal; font-size: 10px; letter-spacing: .04em; color: var(--faint); }
+.num i { font-family: Pretendard, "IBM Plex Sans KR", system-ui, sans-serif; font-style: normal; font-size: 10px; letter-spacing: .04em; color: var(--faint); }
 .num i:empty { display: none; }
 @media (max-width: 760px) {
   .row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
@@ -175,8 +175,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .minwrap { overflow-x: auto; margin: 8px 0 0; max-width: 100%; }
 table.mini { border-collapse: collapse; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 table.mini th, table.mini td { border: 1px solid var(--line); padding: 3px 9px; text-align: center; }
-table.mini th { color: var(--faint); font-weight: 600; font-family: "IBM Plex Sans KR", system-ui, sans-serif; }
-table.mini td:first-child, table.mini th:first-child { text-align: left; color: var(--muted); white-space: nowrap; font-family: "IBM Plex Sans KR", system-ui, sans-serif; }
+table.mini th { color: var(--faint); font-weight: 600; font-family: Pretendard, "IBM Plex Sans KR", system-ui, sans-serif; }
+table.mini td:first-child, table.mini th:first-child { text-align: left; color: var(--muted); white-space: nowrap; font-family: Pretendard, "IBM Plex Sans KR", system-ui, sans-serif; }
 @media (max-width: 560px) { table.mini th, table.mini td { padding: 3px 5px; } }
 
 /* ── 지도 ── */
@@ -185,7 +185,7 @@ table.mini td:first-child, table.mini th:first-child { text-align: left; color: 
 .hexmap .cells polygon { stroke: rgba(42, 32, 20, .55); stroke-width: 1; }
 .mk { cursor: pointer; }
 .mk:focus { outline: none; }
-.mk .lbl { font-family: "IBM Plex Sans KR", system-ui, sans-serif; font-size: 9.5px; font-weight: 600; text-anchor: middle; fill: #fff; stroke: #1a1008; stroke-width: 2.8px; paint-order: stroke; stroke-linejoin: round; }
+.mk .lbl { font-family: Pretendard, "IBM Plex Sans KR", system-ui, sans-serif; font-size: 9.5px; font-weight: 600; text-anchor: middle; fill: #fff; stroke: #1a1008; stroke-width: 2.8px; paint-order: stroke; stroke-linejoin: round; }
 .mk .disc, .mk .house { fill: #fdf8ee; stroke: #3a2a18; stroke-width: 1.4; stroke-linejoin: round; }
 .mk .door, .mk .badge { fill: #8a5a2b; }
 .mk .badge { stroke: #fff; stroke-width: 1; }

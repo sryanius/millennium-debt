@@ -57,7 +57,7 @@ export function openEnding(ui: UIScene): void {
   const render = () => {
     w.clearBody();
     if (page === 0) {
-      w.text(6, 4, '제국력 ' + Clock.format(g.clock.date) + ', 빚 ' + fmt(BALANCE.startDebt) + '골을 모두 갚았다.', { color: C.gold });
+      w.text(6, 4, '제국력 ' + Clock.format(g.clock.date) + ', 빚 ' + fmt(BALANCE.startDebt) + '골을 모두 갚았다.', { color: C.gold, wordWrap: { width: 236 }, lineSpacing: -3, fontSize: '10px' });
       w.small(6, 22, '쓴 돈', { color: C.grey });
       w.small(6, 32, '장비에 쓴 돈  ' + fmt(l.spent.equipment)); w.small(6, 42, '급료에 쓴 돈  ' + fmt(l.spent.wages)); w.small(6, 52, '상품 매입  ' + fmt(l.spent.goods) + '   기타 ' + fmt(l.spent.other));
       w.small(6, 66, '번 돈', { color: C.grey });
@@ -67,7 +67,7 @@ export function openEnding(ui: UIScene): void {
     } else if (page <= 6) {
       const sq = g.squads[page - 1]; const lead = sq.leader;
       w.text(6, 4, lead.name + ' — ' + sq.name, { color: C.gold });
-      w.small(6, 18, lead.race + ' · ' + lead.role + ' · E ' + lead.stats.e + ' · 대원 ' + sq.members.length, { color: C.grey });
+      w.small(6, 18, lead.race + ' · ' + lead.role + ' · 경험 ' + lead.stats.e + ' · 대원 ' + sq.members.length, { color: C.grey });
       w.text(6, 34, EPILOGUES[lead.id]?.[ending] ?? '…', { wordWrap: { width: 220 } });
       w.portrait(240, 4, 130, 180, sq.id, lead.name);
     } else {

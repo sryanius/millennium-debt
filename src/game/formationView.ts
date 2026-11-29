@@ -25,8 +25,10 @@ export function shortName(name: string, n: number): string { if (name.length <= 
  * onSlot 을 주면 자리를 누를 수 있다.
  */
 export function drawFormation(w: Window, x: number, y: number, bw: number, bh: number, f: Formation, people: readonly Person[], o: { picked?: string | null; onSlot?: (i: number) => void } = {}): void {
-  w.rect(x, y, bw, bh, 0x000000, 0.28).setStrokeStyle(1, C.border);
   const g = w.scene.add.graphics(); w.content.add(g);
+  // 바탕: 어두운 둥근 판 + 가운데 싸움터(풀빛) 띠
+  g.fillStyle(0x14110c, 0.86).fillRoundedRect(x, y, bw, bh, 5); g.lineStyle(1, 0xe3b341, 0.4).strokeRoundedRect(x, y, bw, bh, 5);
+  g.fillStyle(0x4a5230, 0.32).fillRoundedRect(x + 20, y + 5, bw - 20 - 50, bh - 10, 4);
   const arrowW = 18, legendW = 46, pad = 7;
   const aw = bw - arrowW - legendW - pad * 2, ah = bh - pad * 2;
   // 세로는 실제 비율, 가로는 최대 2배까지 늘려 앞뒤 차이가 잘 보이게
@@ -41,14 +43,16 @@ export function drawFormation(w: Window, x: number, y: number, bw: number, bh: n
   const lx = x + bw - legendW, lc = C.paperDark;
   (['leader', 'melee', 'ranged', 'support'] as const).forEach((k, i) => { g.fillStyle(KIND_COLOR[k], 1); g.fillCircle(lx + 4, y + 9 + i * 11, 3); w.small(lx + 10, y + 3 + i * 11, KIND_LABEL[k], { color: lc }); });
   g.lineStyle(1, 0x8a7a64, 1); g.strokeCircle(lx + 4, y + 53, 3); w.small(lx + 10, y + 47, '빈 자리', { color: lc });
-  const r = Math.max(4, Math.min(6, s * 4));
+  const r = Math.max(4.5, Math.min(6.5, s * 4.4));
   f.slots.forEach(([fx, fy], i) => {
     const cx = px(fx), cy = py(fy); const p = people[i];
     if (p) {
       const picked = o.picked === p.id;
+      g.fillStyle(0x000000, 0.4).fillEllipse(cx + 0.6, cy + r * 0.95, r * 2.1, r * 0.8); // 발밑 그림자
       g.fillStyle(KIND_COLOR[kindOf(p)], 1); g.fillCircle(cx, cy, r);
+      g.fillStyle(0xffffff, 0.22).fillCircle(cx - r * 0.28, cy - r * 0.32, r * 0.45); // 윤기
       g.lineStyle(picked ? 2 : 1, picked ? 0xffffff : 0x1a1008, 1); g.strokeCircle(cx, cy, r + (picked ? 1 : 0));
-      w.small(cx, cy + 0.5, String(i + 1), { color: '#1a1008' }).setOrigin(0.5);
+      w.small(cx, cy + 0.5, String(i + 1), { fontStyle: '800', color: '#1a1008' }).setOrigin(0.5);
     } else { g.lineStyle(1, 0x8a7a64, 1); g.strokeCircle(cx, cy, r - 1); }
     if (o.onSlot) {
       const hr = r + 3; const z = w.rect(cx - hr, cy - hr, hr * 2, hr * 2, 0, 0).setInteractive({ useHandCursor: true });

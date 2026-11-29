@@ -16,12 +16,12 @@ export function openTavern(ui: UIScene, siteId: string): void {
     w.portrait(6, 4, 40, 48, 'innkeeper', '술집 주인');
     w.text(52, 4, line, { wordWrap: { width: 296 }, color });
     const can = g.canPerform(g.selected); const need = site.size * BALANCE.showFailPowerPerSize;
-    w.small(52, 52, sq.name + ' 공연력 ' + sq.performSkill + '  /  이 술집 손님 눈높이 ' + need + '  /  실패 위약금 ' + fmt(site.size * BALANCE.showFailPenaltyPerSize), { color: sq.performSkill >= need ? C.gold : C.red, wordWrap: { width: 280 } });
+    w.small(52, 52, sq.name + ' 공연력 ' + sq.performSkill + '  /  이 술집 손님 눈높이 ' + need + '  /  실패 위약금 ' + fmt(site.size * BALANCE.showFailPenaltyPerSize), { color: sq.performSkill >= need ? C.gold : C.paperDark, wordWrap: { width: 280 } });
     w.button(6, 80, '소문을 듣는다', () => { line = g.rumor(siteId); color = C.paper; render(); }, { w: 110, h: 24 });
     w.button(122, 80, '공연한다', () => { const r = g.perform(g.selected); if (r) { line = '"' + r.text + '"'; color = r.ok ? C.gold : C.red; } render(); }, { w: 110, h: 24, disabled: !can.ok });
     w.button(238, 80, '임무를 찾는다', () => { if (g.tavernQuest(g.selected)) w.close(); else { line = '"지금은 특별한 일거리가 없네. 게시판을 보게."'; color = C.paperDark; render(); } }, { w: 110, h: 24 });
     if (!can.ok) w.small(6, 110, '공연 불가: ' + can.reason, { color: C.grey });
-    w.small(6, w.bodyH - 34, '공연력은 P 합계 + 악기·드레스(도구점). 공연력이 눈높이보다 낮으면 야유와 위약금(원작). 같은 술집은 ' + BALANCE.showCooldownDays + '일에 한 번.', { color: C.grey, wordWrap: { width: 344 } });
+    w.small(6, w.bodyH - 34, '공연력은 대원들의 공연 능력 합 + 악기·드레스(도구점). 눈높이보다 낮으면 야유를 받고 위약금을 문다. 같은 술집은 ' + BALANCE.showCooldownDays + '일에 한 번.', { color: C.grey, wordWrap: { width: 344 } });
   };
   render();
 }
@@ -37,7 +37,7 @@ export function openBuild(ui: UIScene, siteId: string): void {
     if (!jobs.length) w.small(8, 46, '지금은 공사가 없다.', { color: C.grey });
     jobs.slice(0, 5).forEach((j, i) => {
       const y = 42 + i * 24; const days = sq.buildSkill > 0 ? Math.ceil(j.work / sq.buildSkill) : 0;
-      w.rect(4, y, 458, 22, C.panelLight, i % 2 === 0 ? 0.45 : 0.25);
+      w.card(4, y, 458, 22).setAlpha(0.8);
       w.small(8, y + 6, j.name.slice(0, 14)); w.small(150, y + 6, g.world.site(j.site).name.slice(0, 6)); w.small(216, y + 6, Math.round(j.work) + (days ? ' (' + days + '일)' : ' (-)')); w.small(318, y + 6, fmt(j.reward) + '골', { color: C.gold });
       w.button(392, y + 1, '맡는다', () => { const r = g.acceptBuild(g.selected, siteId, j.id); if (!r.ok) ui.toast(r.reason ?? ''); else w.close(); }, { w: 66, h: 20, disabled: sq.buildSkill <= 0 || !!sq.work });
     });
@@ -46,7 +46,7 @@ export function openBuild(ui: UIScene, siteId: string): void {
     w.small(6, wy, '— 진행 중 —', { color: C.grey });
     if (!working.length) w.small(6, wy + 14, '없음', { color: C.grey });
     working.slice(0, 2).forEach((s, i) => { const y = wy + 12 + i * 24; w.small(6, y + 6, s.name + ': ' + s.work!.name + ' ' + Math.min(100, Math.round(s.work!.progress / s.work!.work * 100)) + '%  (' + (s.order === 'build' ? '작업 중' : '이동 중') + ')'); if (s === sq) w.button(392, y + 1, '그만둔다', () => { g.cancelBuild(g.selected); render(); }, { w: 66, h: 20, color: 0x5a3a2a }); });
-    w.small(6, w.bodyH - 14, '요새가 상하면(잿빛 교단의 공격) 보수 공사가 생긴다. 건축력은 B 합계 + 해머·곡괭이(도구점).', { color: C.grey });
+    w.small(6, w.bodyH - 14, '요새가 상하면(잿빛 교단의 공격) 보수 공사가 생긴다. 건축력은 대원들의 건축 능력 합 + 해머·곡괭이(도구점).', { color: C.grey });
   };
   render();
 }
@@ -54,7 +54,7 @@ export function openBuild(ui: UIScene, siteId: string): void {
 /** 요새 보고(원작: 좌상 요새 그림 창 + 한 줄 보고). 점령지·내구·최근 보고 목록. */
 export function openForts(ui: UIScene): void {
   const g = ui.g; const w = ui.win(400, 200, '요새 보고');
-  w.rect(6, 4, 60, 44, C.panelLight); w.small(14, 20, '요새 그림', { color: C.grey });
+  w.card(6, 4, 60, 44); w.siteArt(36, 46, 46, 3);
   const last = g.reports[g.reports.length - 1];
   w.text(72, 4, last ? last.attacker + '이(가) ' + g.world.site(last.site).name + '을(를) 공격, ' + last.damage + '의 피해.' : '최근 공격 보고가 없다.', { wordWrap: { width: 320 } });
   if (last) w.small(72, 30, g.world.site(last.site).name + ' 내구 ' + last.durability + '/' + fortMax(g.world.site(last.site)), { color: last.durability < 30 ? C.red : C.gold });

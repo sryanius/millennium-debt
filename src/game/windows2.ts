@@ -21,7 +21,10 @@ function memberGrid(ui: UIScene, w: Window, x: number, y: number, selected: stri
   w.small(x, y - 12, sq.name + ' (' + sq.headcount + '/9)', { color: C.grey });
   sq.people.forEach((p, i) => {
     const bx = x + (i % 3) * 51, by = y + Math.floor(i / 3) * 33;
-    w.button(bx, by, (p.isLeader ? '★' : '') + shortName(p.name, 3) + '\n' + (extra ? extra(p) : 'HP' + p.stats.hp), () => onPick(p.id), { w: 48, h: 30, small: true, selected: p.id === selected, color: p.isLeader ? 0x4a3b2a : undefined });
+    w.row(bx, by, 49, 31, p.id === selected, () => onPick(p.id), true);
+    w.avatar(bx + 2.5, by + 2.5, 14, p.isLeader ? { key: sq.id } : { frame: unitFrame(p.job, 'ally') });
+    w.small(bx + 18.5, by + 3, shortName(p.name, 3), { fontStyle: '700', color: p.isLeader ? C.gold : C.white });
+    w.fit(bx + 3, by + 18.5, extra ? extra(p) : 'HP ' + p.stats.hp, 44, { color: C.paperDark });
   });
   return y + 3 * 33;
 }
@@ -33,21 +36,23 @@ export function openContract(ui: UIScene, siteId: string): void {
   const ROWH = 24, VIS = 7, LY = 42;
   const render = () => {
     w.clearBody(); const g = ui.g; const sq = g.squad; const cands = g.office(siteId)!;
-    w.portrait(6, 2, 30, 26, 'shopkeeper', '계약소');
+    w.portrait(6, 2, 30, 26, 'recruiter', '계약소');
     w.small(42, 3, '"' + sq.leader.name + ' 부대장, 쓸 만한 사람들입니다. 급료는 매달 1일."', { color: C.paperDark });
     w.small(42, 15, '소지금 ' + fmt(g.ledger.cash) + '골   부대 급료 합계 ' + fmt(sq.wages) + '/월', { color: C.gold });
-    const cols = [8, 96, 122, 156, 222];
-    ['직업 / 이름', 'HP', '급료', '공·방·상·연·건', '고용비'].forEach((h, i) => w.small(cols[i], 30, h, { color: C.grey }));
+    const cols = [30, 100, 124, 154, 224];
+    ['이름 · 직업', '체력', '급료', '', '고용비'].forEach((h, i) => w.small(cols[i], 30, h, { color: C.grey }));
+    ['공', '방', '상', '연', '건'].forEach((h, i) => w.small(cols[3] + 6 + i * 13, 30, h, { color: C.grey }).setOrigin(0.5, 0));
     if (!cands.length) w.small(8, LY + 4, '지금은 사람이 없다. 며칠 뒤에.', { color: C.grey });
     off = Math.min(off, Math.max(0, cands.length - VIS));
     cands.slice(off, off + VIS).forEach((c, k) => {
       const y = LY + k * ROWH;
-      w.rect(4, y, 300, ROWH - 2, C.panelLight, (off + k) % 2 === 0 ? 0.45 : 0.25);
-      w.small(cols[0], y + 1, c.name.slice(0, 6) + '(' + c.race[0] + ')');
+      w.card(4, y, 300, ROWH - 2).setAlpha(0.8);
+      w.avatar(7, y + 2, 18, { frame: unitFrame(c.job, 'ally') });
+      w.small(cols[0], y + 1, c.name.slice(0, 6), { fontStyle: '700', color: C.white });
       w.small(cols[0], y + 11, c.role + (JOB_BY_ID.get(c.job)?.heal ? ' · 치유' : (JOB_BY_ID.get(c.job)?.range ?? 0) > 0 ? ' · 사격' : (JOB_BY_ID.get(c.job)?.s ?? 0) >= 14 ? ' · 백병' : ''), { color: C.paperDark });
       w.small(cols[1], y + 6, String(c.stats.maxHp));
       w.small(cols[2], y + 6, fmt(c.wage));
-      w.small(cols[3], y + 6, c.stats.s + ' ' + c.stats.d + ' ' + c.stats.t + ' ' + c.stats.p + ' ' + c.stats.b);
+      [c.stats.s, c.stats.d, c.stats.t, c.stats.p, c.stats.b].forEach((v, i) => w.small(cols[3] + 6 + i * 13, y + 6, String(v), { color: v > 0 ? C.white : '#6a5f50' }).setOrigin(0.5, 0));
       w.small(cols[4], y + 6, fmt(c.hire), { color: C.gold });
       w.button(256, y + 1, '고용', () => { const r = g.hire(g.selected, c.cid); if (!r.ok) ui.toast(r.reason ?? ''); render(); }, { w: 46, h: 20, disabled: sq.members.length >= MAX_MEMBERS || g.ledger.cash < c.hire });
       if (k === 0) w.mark('hire0', 302, y + 11);
@@ -60,7 +65,7 @@ export function openContract(ui: UIScene, siteId: string): void {
       w.small(312, gy + 2, p.name + ' · ' + p.role + ' · HP ' + p.stats.maxHp, { color: C.white });
       w.button(312, gy + 16, '해고 (환급 ' + fmt(refund) + ')', () => { g.fire(g.selected, p.id); picked = null; render(); }, { w: 150, h: 22, color: 0x5a3a2a });
     } else w.small(312, gy + 4, '대원을 누르면 해고할 수 있다.', { color: C.grey, wordWrap: { width: 150 } });
-    w.small(6, LY + VIS * ROWH + 6, '공·방·상·연·건 = 공격·방어·상업·공연·건축. 해고하면 고용비를 그대로 돌려받는다(원작). 급료를 못 주면 장비 든 대원이 도망간다.', { color: C.grey, wordWrap: { width: 456 } });
+    w.small(6, LY + VIS * ROWH + 6, '공·방·상·연·건 = 공격·방어·상업·공연·건축. 해고하면 고용비를 그대로 돌려받는다. 급료를 못 주면 장비 든 대원이 도망간다.', { color: C.grey, wordWrap: { width: 456 } });
   };
   render();
 }
@@ -84,10 +89,10 @@ export function openShop(ui: UIScene, siteId: string, kind: 'weapon' | 'armor' |
       const y = LY + k * ROWH;
       const val = (it as Weapon).attack ?? (it as Armor).defense ?? (it as Potion).heal ?? (it as Tool).bonus;
       const ranged = (it as Weapon).ranged; const skill = (it as Tool).skill;
-      w.rect(4, y, 300, ROWH - 2, C.panelLight, (off + k) % 2 === 0 ? 0.45 : 0.25);
+      w.card(4, y, 300, ROWH - 2).setAlpha(0.8);
       w.item(6, y + 1, 20, it.id);
       w.small(30, y + 1, it.name + '  ' + it.tier + '단계');
-      w.small(30, y + 11, kind === 'weapon' ? (ranged ? '사격' : '백병') : kind === 'tool' ? ({ t: '상업 T', p: '공연 P', b: '건축 B' } as const)[skill] : kind === 'armor' ? '갑옷' : '회복약', { color: C.paperDark });
+      w.small(30, y + 11, kind === 'weapon' ? (ranged ? '사격' : '백병') : kind === 'tool' ? ({ t: '상업', p: '공연', b: '건축' } as const)[skill] : kind === 'armor' ? '갑옷' : '회복약', { color: C.paperDark });
       w.small(150, y + 6, '+' + val); w.small(186, y + 6, fmt(it.price) + '골', { color: C.gold });
       w.button(250, y + 1, '산다', () => { const r = g.buyItem(g.selected, p.id, it.id); if (!r.ok) ui.toast(r.reason ?? ''); render(); }, { w: 52, h: 20, disabled: g.ledger.cash < it.price });
     });
@@ -99,7 +104,7 @@ export function openShop(ui: UIScene, siteId: string, kind: 'weapon' | 'armor' |
       const slot = kind; const cur = p[slot];
       if (cur) w.button(312, LY + VIS * ROWH - 22, '장비를 판다 (' + fmt(Math.round(itemPrice(cur) * SELLBACK)) + ')', () => { g.sellItem(g.selected, p.id, slot); render(); }, { w: 150, h: 22, color: 0x5a3a2a });
     }
-    w.small(6, LY + VIS * ROWH + 6, kind === 'weapon' ? '사는 장비는 오른쪽에서 고른 대원이 바로 든다. 사격 무기를 들면 사격 대원이 된다.' : kind === 'armor' ? '사는 갑옷은 오른쪽에서 고른 대원이 바로 입는다. 갑옷은 이동 페널티가 없다(원작).' : kind === 'tool' ? '도구는 그 직업 기술만 올린다. 상인에게 장부, 음유시인에게 류트, 석공에게 해머.' : '회복약은 1인 5개, 전투 중 HP 35% 밑이면 자동 사용.', { color: C.grey, wordWrap: { width: 456 } });
+    w.small(6, LY + VIS * ROWH + 6, kind === 'weapon' ? '사는 장비는 오른쪽에서 고른 대원이 바로 든다. 사격 무기를 들면 사격 대원이 된다.' : kind === 'armor' ? '사는 갑옷은 오른쪽에서 고른 대원이 바로 입는다. 갑옷을 입어도 걸음이 느려지지 않는다.' : kind === 'tool' ? '도구는 그 직업 기술만 올린다. 상인에게 장부, 음유시인에게 류트, 석공에게 해머.' : '회복약은 1인 5개, 전투 중 HP 35% 밑이면 자동 사용.', { color: C.grey, wordWrap: { width: 456 } });
   };
   render();
 }
@@ -133,13 +138,13 @@ export function openMilitary(ui: UIScene, siteId: string): void {
     w.portrait(6, 2, 30, 26, 'officer', '사관');
     w.small(42, 4, '"토벌령이다. 도적단을 치면 보수를 준다. 기한은 없다."', { color: C.paperDark });
     w.small(42, 15, '도적단은 지도에 빨간 깃발로 보인다. 그 거점에 도착하면 바로 교전, 이기면 보수.', { color: C.grey });
-    const cols = [8, 190, 232, 310];
+    const cols = [8, 214, 250, 318];
     ['작전 내용', '규모', '의뢰인', '보수'].forEach((h, i) => w.small(cols[i], 32, h, { color: C.grey }));
     if (!b.quests.length) w.small(8, 46, '지금은 의뢰가 없다.', { color: C.grey });
     b.quests.forEach((q, i) => {
       const y = 44 + i * 26;
-      w.rect(4, y, 458, 24, C.panelLight, i % 2 === 0 ? 0.45 : 0.25);
-      w.small(cols[0], y + 7, q.text.slice(0, 20)); w.small(cols[1], y + 7, '×' + (3 + q.tier * 2)); w.small(cols[2], y + 7, q.client); w.small(cols[3], y + 7, fmt(q.reward) + '골', { color: C.gold });
+      w.card(4, y, 458, 24).setAlpha(0.8);
+      w.fit(cols[0], y + 7, q.text, cols[1] - cols[0] - 6); w.small(cols[1], y + 7, '×' + (3 + q.tier * 2)); w.small(cols[2], y + 7, q.client); w.small(cols[3], y + 7, fmt(q.reward) + '골', { color: C.gold });
       w.button(392, y + 2, '수락', () => { if (!g.acceptMilitary(g.selected, q.id)) ui.toast('수락 불가'); render(); }, { w: 66, h: 20 });
     });
     const mine = [...g.activeMilitary.values()];
@@ -177,12 +182,14 @@ export function openRoster(ui: UIScene, keepPicked: string | null = null): void 
     // 왼쪽: 대원 칸 3×3 (번호 = 대열 그림의 번호)
     for (let r = 0; r < 9; r++) {
       const p = people[r]; const x = 4 + (r % 3) * 78, y = 26 + Math.floor(r / 3) * 38;
-      if (!p) { w.rect(x, y, 75, 36, C.panelLight, 0.2); w.small(x + 4, y + 3, String(r + 1), { color: '#6a5a44' }); continue; }
+      if (!p) { w.card(x, y, 75, 36).setAlpha(0.3); w.small(x + 4, y + 3, String(r + 1), { color: '#6a5a44' }); continue; }
       const k = kindOf(p);
       w.button(x, y, '', () => pick(r), { w: 75, h: 36, selected: picked === p.id });
-      w.small(x + 4, y + 2, (r + 1) + ' ' + shortName(p.name, 5), { color: k === 'leader' ? C.gold : C.white });
-      w.small(x + 4, y + 13, jobName(p).slice(0, 4) + ' ' + levelOf(p.stats.e) + '단계', { color: KIND_TEXT[k] }); // 백병·사격은 글자색(그림 범례와 같다)
-      w.small(x + 4, y + 24, 'HP ' + p.stats.hp + '/' + p.stats.maxHp, { color: p.stats.hp < p.stats.maxHp / 2 ? C.red : C.paperDark });
+      w.avatar(x + 3, y + 3, 19, p.isLeader ? { key: sq.id } : { frame: unitFrame(p.job, 'ally') });
+      w.small(x + 4, y + 24.5, String(r + 1), { fontStyle: '800', color: '#f6d98a' });
+      w.fit(x + 25, y + 2, shortName(p.name, 5), 47, { fontStyle: '700', color: k === 'leader' ? C.gold : C.white });
+      w.fit(x + 25, y + 12.5, jobName(p).slice(0, 4) + ' ' + levelOf(p.stats.e) + '단계', 47, { color: KIND_TEXT[k] }); // 백병·사격은 글자색(그림 범례와 같다)
+      { const hr = p.stats.hp / p.stats.maxHp; w.bar(x + 25, y + 27, 46, 4, hr, hr > 0.5 ? 0x7fd05a : hr > 0.25 ? 0xe0c050 : 0xe8695c); }
     }
     // 오른쪽: 대열 그림(같은 번호)
     const f = FORMATION_BY_ID.get(sq.formation)!;
@@ -239,14 +246,17 @@ export function openEquip(ui: UIScene): void {
   const w = ui.full('병기 편성 — ' + ui.g.squad.name);
   const render = () => {
     w.clearBody(); const g = ui.g; const sq = g.squad;
-    ['이름', '무기', '갑옷', '회복약 · 도구'].forEach((h, i) => w.small([8, 78, 170, 262][i], 2, h, { color: C.grey }));
+    ['대원', '무기', '갑옷', '회복약 · 도구'].forEach((h, i) => w.small([28, 96, 180, 262][i], 2, h, { color: C.grey }));
     sq.people.forEach((p, i) => {
       const y = 14 + i * 23;
-      w.rect(4, y, 458, 21, C.panelLight, i % 2 === 0 ? 0.45 : 0.25);
-      w.small(8, y + 5, (p.isLeader ? '★' : '') + p.name.slice(0, 6));
-      w.small(78, y + 5, itemName(p.weapon).slice(0, 7) + (p.weapon ? ' +' + WEAPON_BY_ID.get(p.weapon)!.attack : ''));
-      w.small(170, y + 5, itemName(p.armor).slice(0, 7) + (p.armor ? ' +' + ARMOR_BY_ID.get(p.armor)!.defense : ''));
-      w.small(262, y + 5, ((p.potion ? itemName(p.potion).slice(0, 4) + '×' + p.potions : '-') + (p.tool ? ' · ' + itemName(p.tool) : '')).slice(0, 12));
+      w.card(4, y, 458, 21, p.isLeader ? 'gold' : '').setAlpha(0.85);
+      w.avatar(7, y + 2, 17, p.isLeader ? { key: sq.id } : { frame: unitFrame(p.job, 'ally') });
+      w.fit(28, y + 5, p.name, 62, { fontStyle: '700', color: p.isLeader ? C.gold : C.white });
+      const none = { color: '#6a5f50' };
+      if (p.weapon) { w.item(94, y + 2, 17, p.weapon); w.fit(113, y + 5, itemName(p.weapon) + ' +' + WEAPON_BY_ID.get(p.weapon)!.attack, 62); } else w.small(96, y + 5, '맨손', none);
+      if (p.armor) { w.item(178, y + 2, 17, p.armor); w.fit(197, y + 5, itemName(p.armor) + ' +' + ARMOR_BY_ID.get(p.armor)!.defense, 60); } else w.small(180, y + 5, '없음', none);
+      if (p.potion) { w.item(260, y + 2, 17, p.potion); w.small(279, y + 5, '×' + p.potions); } else w.small(262, y + 5, '없음', none);
+      if (p.tool) { w.item(296, y + 2, 17, p.tool); }
       if (p.weapon && sq.siteId) w.button(338, y + 1, '무기 팔기', () => { g.sellItem(g.selected, p.id, 'weapon'); render(); }, { w: 60, h: 19, small: true });
       if (p.armor && sq.siteId) w.button(400, y + 1, '갑옷 팔기', () => { g.sellItem(g.selected, p.id, 'armor'); render(); }, { w: 60, h: 19, small: true });
     });

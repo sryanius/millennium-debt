@@ -155,7 +155,7 @@ const STEPS: Step[] = [
     done: atCastleWindow, hold: true,
   },
   { // 2
-    text: () => '왼쪽 위 «용병 고용 (계약소)»를 누르세요. 혼자서는 도적도 못 이겨요.',
+    text: () => '왼쪽 위 «계약소»를 누르세요. 혼자서는 도적도 못 이겨요.',
     target: t => atCastleWindow(t) ? t.menuItem('용병 고용') : t.ui.modal ? t.closeBtn() : t.site(START_SITE),
     done: t => t.modalTitle.endsWith('계약소'),
     hold: true,
@@ -168,7 +168,7 @@ const STEPS: Step[] = [
     enter: t => { t.members0 = t.g.squads[0].members.length; },
   },
   { // 4
-    text: t => t.modalTitle.endsWith('민사 게시판') ? '화살표가 가리키는 «수락»을 눌러 의뢰를 맡으세요. 가장 가까운 곳에 가는 일이에요.' : '잘했어요! 이제 돈을 벌 차례예요. 창을 닫고 성을 다시 눌러 «민사게시판»에서 의뢰를 하나 «수락»하세요.',
+    text: t => t.modalTitle.endsWith('민사 게시판') ? '화살표가 가리키는 «수락»을 눌러 의뢰를 맡으세요. 가장 가까운 곳에 가는 일이에요.' : '잘했어요! 이제 돈을 벌 차례예요. 창을 닫고 성을 다시 눌러 «민사 게시판»에서 의뢰를 하나 «수락»하세요.',
     target: t => {
       if (t.modalTitle.endsWith('민사 게시판')) return t.markAt('accept' + t.nearestQuestRow(), true);
       if (atCastleWindow(t)) return t.menuItem('민사게시판');

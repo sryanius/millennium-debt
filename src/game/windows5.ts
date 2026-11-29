@@ -36,7 +36,7 @@ export function openNotebook(ui: UIScene, good: string | null = null): void {
     roff = Math.min(roff, Math.max(0, rows.length - RVIS));
     rows.slice(roff, roff + RVIS).forEach((r, k) => {
       const y = LY + 12 + k * ROWH; const site = g.world.site(r.site); const eta = g.eta(g.selected, r.site); const here = sq.siteId === r.site;
-      w.rect(RX, y, RW - 6, ROWH - 2, C.panelLight, (roff + k) % 2 === 0 ? 0.45 : 0.25);
+      w.card(RX, y, RW - 6, ROWH - 2).setAlpha(0.8);
       w.small(cols[0], y + 5, site.name.slice(0, 7) + '(' + (g.world.regions.get(site.region)?.name ?? '').slice(0, 2) + ')' + (here ? ' ◀' : ''), { color: here ? C.gold : C.paper });
       w.small(cols[1], y + 5, fmt(r.buy), { color: '#e2a08a' });
       w.small(cols[2], y + 5, fmt(r.sell), { color: k === 0 && roff === 0 ? '#8fd07a' : C.paper });
@@ -62,7 +62,7 @@ export function openSlots(ui: UIScene): void {
     w.small(6, 2, '자동 저장은 따로 돌아간다(30초마다·앱을 숨길 때). 여기는 손으로 남겨 두는 칸.', { color: C.grey, wordWrap: { width: 368 } });
     for (let i = 0; i < SLOTS; i++) {
       const y = 24 + i * 34; const info = slotInfo(i);
-      w.rect(4, y, 372, 32, C.panelLight, i % 2 === 0 ? 0.45 : 0.25);
+      w.card(4, y, 372, 32).setAlpha(0.8);
       w.small(8, y + 4, (i + 1) + '번', { color: C.gold });
       if (confirm && confirm.i === i) {
         w.small(30, y + 4, confirm.what === 'save' ? '이 칸을 덮어쓸까?' : confirm.what === 'load' ? '지금 판을 버리고 이 칸을 불러올까? (자동 저장도 이 칸으로 바뀐다)' : '이 칸을 지울까?', { color: C.red, wordWrap: { width: 230 } });
@@ -121,7 +121,7 @@ export function openAutoTrade(ui: UIScene, siteId: string, good: string): void {
   if (!rows.length) w.small(6, 40, '수첩에 이 상품을 사 주는 다른 곳이 아직 없다. 다른 교역소에 들러 값을 적어 오자.', { color: C.grey, wordWrap: { width: 388 } });
   rows.slice(0, 5).forEach((r, i) => {
     const y = 36 + i * 26; const site = g.world.site(r.site);
-    w.rect(4, y, 392, 24, C.panelLight, i % 2 === 0 ? 0.45 : 0.25);
+    w.card(4, y, 392, 24).setAlpha(0.8);
     w.small(8, y + 7, site.name.slice(0, 8) + ' · 판값 ' + fmt(r.sell) + ' · ' + Math.ceil(r.eta!) + '일 · ' + (g.day - r.day === 0 ? '오늘 값' : (g.day - r.day) + '일 전 값'), { color: C.paper });
     w.small(232, y + 7, (r.gain > 0 ? '+' : '') + fmt(r.gain) + '/개', { color: r.gain > 0 ? '#8fd07a' : C.red });
     w.button(302, y + 2, '여기로 왕복', () => { const res = g.setAutoTrade(g.selected, r.site, good); if (!res.ok) { ui.toast(res.reason ?? ''); return; } w.close(); ui.toast('왕복 교역 시작 — 멈추려면 부대 정보에서 «왕복 그만»'); }, { w: 90, h: 20, disabled: r.gain <= 0 });

@@ -8,8 +8,9 @@ import { UNIT_FOOT } from '../unitArt';
 
 // 카메라 배율은 캔버스(×K) 기준. 설계값 ×K
 const REGION_ZOOM = 4 * K;
-const WORLD_ZOOM = 1.2 * K;
-const MIN_ZOOM = WORLD_ZOOM, MAX_ZOOM = 6 * K;
+/** 전체 지도: 대륙(320×220 칸)이 화면 높이에 꽉 차게(큰 화면·길쭉한 화면에서도) */
+const WORLD_ZOOM = K * Math.min(W / 322, H / 224);
+const MIN_ZOOM = WORLD_ZOOM, MAX_ZOOM = 5 * K; // 더 당기면 지도 그림(2560px)이 흐려진다
 const CW = W * K, CH = H * K;
 
 /**
@@ -65,7 +66,8 @@ export class MapScene extends Phaser.Scene {
     };
     for (const r of world.regions.values()) {
       const b = world.regionBounds(r.id);
-      const [cx, cy] = labelSpot((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+      const [lx, ly] = labelSpot((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+      const m0 = world.map; const cx = m0 ? Phaser.Math.Clamp(lx, 30, m0.width - 30) : lx, cy = m0 ? Phaser.Math.Clamp(ly, 26, m0.height - 12) : ly;
       const c = this.add.container(cx, cy);
       const bg = this.add.image(0, 0, this.tagTex(REGION_COLOR[r.id] ?? C.border)).setDisplaySize(66, 13);
       const t = this.add.text(0, 0, r.name, TEXT).setOrigin(0.5);
@@ -125,12 +127,12 @@ export class MapScene extends Phaser.Scene {
       for (const e of world.edges) {
         if (e.sea) continue;
         const a = world.site(e.a), b = world.site(e.b);
-        line(a.x, a.y + 0.25, b.x, b.y + 0.25, 0.8, 'rgba(42,30,20,0.55)', [1.9, 1.3]);
-        line(a.x, a.y, b.x, b.y, 0.5, 'rgba(250,236,190,0.95)', [1.9, 1.3]);
+        line(a.x, a.y + 0.12, b.x, b.y + 0.12, 0.62, 'rgba(34,24,14,0.5)', [1.2, 0.9]);
+        line(a.x, a.y, b.x, b.y, 0.34, 'rgba(238,216,160,0.86)', [1.2, 0.9]);
       }
       for (const e of world.seaEdges) {
         const a = world.site(e.a), b = world.site(e.b);
-        line(a.x, a.y, b.x, b.y, 0.5, 'rgba(207,232,255,0.6)', [4, 4]);
+        line(a.x, a.y, b.x, b.y, 0.32, 'rgba(207,232,255,0.55)', [2.4, 2.4]);
       }
       this.textures.addCanvas(key, cv)!.setFilter(Phaser.Textures.FilterMode.LINEAR);
     }
@@ -208,6 +210,7 @@ export class MapScene extends Phaser.Scene {
     // 손그림 대륙 지도(《균열의 시대》 지도, tools/map-paint.mjs). 격자 320×220 에 맞춘다.
     if (this.textures.exists('mappaint')) {
       this.add.image(0, 0, 'mappaint').setOrigin(0).setDisplaySize(m.width, m.height).setDepth(-10);
+      this.seaFrame(m.width, m.height);
       return;
     }
     const tex = this.textures.createCanvas('terrain', m.width, m.height)!;
@@ -226,6 +229,37 @@ export class MapScene extends Phaser.Scene {
     ctx.putImageData(img, 0, 0);
     tex.refresh();
     this.add.image(0, 0, 'terrain').setOrigin(0).setDepth(-10);
+  }
+
+  /**
+   * 지도 그림 둘레를 바다 빛으로 잇는다: 지도 왼쪽·오른쪽 끝의 색을 재서 화면 바탕색으로 쓰고,
+   * 네 가장자리에 그 색으로 스며드는 띠를 얹는다(전체 지도·길쭉한 폰 화면에서 지도 밖이 검게 비지 않게).
+   */
+  private seaFrame(mw: number, mh: number): void {
+    const src = this.textures.get('mappaint').getSourceImage() as HTMLImageElement;
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 64;
+    const cx = cv.getContext('2d', { willReadFrequently: true })!;
+    cx.drawImage(src, 0, 0, 8, src.height, 0, 0, 4, 64); cx.drawImage(src, src.width - 8, 0, 8, src.height, 4, 0, 4, 64);
+    const d = cx.getImageData(0, 0, 8, 64).data; const px: [number, number, number][] = [];
+    for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
+    // 가장자리에 뭍이 조금 섞여 있어도 바다 빛이 나오게: 파란 기운이 센 절반만 평균
+    px.sort((a, b) => (b[2] - b[0]) - (a[2] - a[0])); const half = px.slice(0, px.length >> 1);
+    const avg = (k: number) => Math.round(half.reduce((s, p) => s + p[k], 0) / half.length * 0.92);
+    const r = avg(0), g = avg(1), b = avg(2); const col = (r << 16) | (g << 8) | b;
+    this.cameras.main.setBackgroundColor(col);
+    const key = 'seafade';
+    if (!this.textures.exists(key)) {
+      const fc = document.createElement('canvas'); fc.width = 64; fc.height = 4; const fx = fc.getContext('2d', { willReadFrequently: true })!;
+      const gr = fx.createLinearGradient(0, 0, 64, 0); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(0.35, `rgba(${r},${g},${b},0.75)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      fx.fillStyle = gr; fx.fillRect(0, 0, 64, 4); this.textures.addCanvas(key, fc);
+    }
+    const E = 9; // 스며드는 폭(지도 칸)
+    this.add.image(-0.5, 0, key).setOrigin(0, 0).setDisplaySize(E, mh).setDepth(-9.5);
+    this.add.image(mw + 0.5, 0, key).setOrigin(0, 0).setDisplaySize(E, mh).setFlipX(true).setX(mw + 0.5 - E).setDepth(-9.5);
+    this.add.image(0, -0.5, key).setOrigin(0, 0).setAngle(90).setDisplaySize(E, mw).setX(mw).setDepth(-9.5);
+    this.add.image(0, mh + 0.5, key).setOrigin(0, 0).setAngle(-90).setDisplaySize(E, mw).setDepth(-9.5);
+    // 지도 밖(둘레 넓게)은 같은 색 판으로
+    for (const [x, y, w, h] of [[-400, -300, 400.5, mh + 600], [mw - 0.5, -300, 400, mh + 600], [0, -300, mw, 300.5], [0, mh - 0.5, mw, 300]] as const) this.add.rectangle(x, y, w, h, col).setOrigin(0).setDepth(-9.6);
   }
 
   /**
@@ -345,7 +379,7 @@ export class MapScene extends Phaser.Scene {
     const inv = K / z; // 표식은 화면에서 항상 같은 크기(설계 px × K)
     const far = z < 2.2 * K; // 세계 지도(멀리): 성이 빽빽하니 조금 작게
     for (const c of this.siteMarkers.values()) c.setScale(far ? inv * 0.72 : inv);
-    for (const c of this.squadMarkers) c.setScale(inv * 0.8);
+    for (const c of this.squadMarkers) c.setScale(inv);
     this.inv = inv;
     for (const c of this.regionLabels) c.setScale(inv);
     for (const c of this.bandMarkers.values()) c.setScale(inv);
@@ -437,7 +471,7 @@ export class MapScene extends Phaser.Scene {
       const numT = (c as any).num as Phaser.GameObjects.Text | undefined; const want = here.map(j => j + 1).join('·');
       if (numT && numT.text !== want) numT.setText(want).setOrigin(0, 0.5).setX(6);
       // 거점 위에 있으면 성 그림 왼쪽 아래에 비켜 선다(성을 누를 수 있게)
-      const off = sq.siteId ? 14 * this.inv : 0;
+      const off = sq.siteId ? 17 * this.inv : 0;
       c.setPosition(p.x - off, p.y + off * 0.45);
       const ring = (c as any).ring as Phaser.GameObjects.Image | undefined; if (ring) { const on = i === g.selected; if (ring.visible !== on) ring.setVisible(on); if (on) ring.setAlpha(0.55 + Math.sin(_t / 250) * 0.3); }
       const fl = (c as any).flag; if ((c as any).sprite) (fl as Phaser.GameObjects.Image).setFrame(i === g.selected ? ICON.flagGold : ICON.flagBlue); else (fl as Phaser.GameObjects.Rectangle).setFillStyle(i === g.selected ? C.flagSel : C.flag);
@@ -452,9 +486,9 @@ export class MapScene extends Phaser.Scene {
       const site = g.world.site(b.site);
       const c = this.add.container(site.x, site.y).setDepth(25).setScale(K / this.cameras.main.zoom);
       if (this.textures.exists('units')) {
-        const sh = this.shadow(4, 0, 8, 3, 0.45);
-        const body = this.add.image(4, 2, 'units', b.kind === 'rebel' ? UNIT_FRAME.rebel : UNIT_FRAME.bandit).setOrigin(0.5, UNIT_FOOT).setScale(UNIT_SCALE_MAP);
-        const flag = this.add.image(8, -19, this.flagTex(), b.kind === 'rebel' ? ICON.flagPurple : ICON.flagRed).setOrigin(0, 0.5).setScale(1 / K);
+        const sh = this.shadow(17, 5, 8, 3, 0.45);
+        const body = this.add.image(17, 7, 'units', b.kind === 'rebel' ? UNIT_FRAME.rebel : UNIT_FRAME.bandit).setOrigin(0.5, UNIT_FOOT).setScale(UNIT_SCALE_MAP);
+        const flag = this.add.image(21, -14, this.flagTex(), b.kind === 'rebel' ? ICON.flagPurple : ICON.flagRed).setOrigin(0, 0.5).setScale(1 / K);
         c.add([sh, body, flag]);
       } else {
         const pole = this.add.rectangle(3, -12, 1, 12, 0x222222).setOrigin(0, 0);

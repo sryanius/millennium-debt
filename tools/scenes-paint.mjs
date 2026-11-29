@@ -14,17 +14,17 @@ import { ensureComfy, free, run, wfZImage } from './comfy.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RAW = path.join(ROOT, 'mercenary/tools/.cache/scenes-paint'); const PUB = path.join(ROOT, 'mercenary/public/art/scenes'); const DOC = path.join(ROOT, 'docs/mercenary/art-samples');
 fs.mkdirSync(RAW, { recursive: true }); fs.mkdirSync(PUB, { recursive: true });
-const STYLE = (scene) => `Hand-painted 2D game story illustration for a modern fantasy strategy RPG, vertical composition: ${scene}. Painterly rendering with soft cel shading, clean shapes, dramatic warm lighting, rich muted medieval colours, high detail, no text, no frame, no border`;
+const STYLE = (scene) => `Semi-realistic digital oil painting, dark gritty medieval fantasy story illustration, vertical composition: ${scene}. Detailed painterly brushwork, realistic proportions and faces, dramatic low-key lighting with deep shadows, muted desaturated earthy colours, moody atmosphere, high detail, no text, no frame, no border`;
 const SCENES = {
   // 지역이 열리는 사건
   dwarf_gate: 'a colossal iron gate carved into a snowy mountain, a stern armored dwarf gatekeeper with a long beard standing guard with a halberd, braziers burning',
   elf_border: 'a misty ancient forest gate made of living trees, a tall elf guard captain in green and silver armor blocking the path, shafts of light through the fog',
   islands_ferry: 'a weathered sea captain on a wooden pier beside a moored sailing ship, tropical islands on the horizon, seagulls, sunset sea',
   // 큰 사건 10
-  ev2: 'a beautiful blonde bard woman in a red dress holding a lute, travelling on a road beside a small escort of mercenaries, rolling vineyards behind',
+  ev2: 'a bard woman with long black curly hair and a red headband in a dark crimson dress holding a lute, travelling on a road beside a small escort of mercenaries, rolling vineyards behind',
   ev3: 'a half-buried ancient stone gate with carved seals in a cracked wasteland, diggers with torches, eerie violet glow from inside',
   ev4: 'a dark cellar under an ivory tower, a huge stone golem with glowing blue runes sitting dormant in chains, an old wizard in blue robes holding a lantern',
-  ev5: 'a white hillside convent shrine with a golden dome, nuns in white habits hanging laundry on lines in a sunny courtyard',
+  ev5: 'a white hillside convent shrine with a golden dome, nuns in white habits hanging laundry on lines in a quiet courtyard under a pale overcast sky',
   ev6: 'an elven archery tournament in a sunlit forest glade, archers in green drawing longbows at round targets, banners and a watching crowd',
   ev7: 'a highland clan feast at night around a great bonfire, a fur-cloaked clan envoy raising a drinking horn, tents and banners, snowy peaks behind',
   ev8: 'an underground stone vault, a woman scholar with glasses carefully holding a glowing brass and crystal magical device, old machinery around',
@@ -33,9 +33,9 @@ const SCENES = {
   blackspear: 'a grim mercenary captain in black armor with a black cape standing on a hill before his company of black spearmen with black banners, stormy sky',
   // 엔딩(가장 많이 번 길) + 나쁜 결말
   end_battle: 'a victorious mercenary company raising a blue banner on a battlefield at sunset, a young knight captain at the front with sword held high',
-  end_trade: 'a rich merchant caravan of loaded wagons arriving at a bustling harbor city gate, a cheerful halfling woman merchant holding a ledger in front',
-  end_show: 'a grand night concert on a city square stage lit by hundreds of lanterns, a blonde bard woman playing a lute before a cheering crowd',
-  end_build: 'a newly built great stone city wall and towers with wooden scaffolding, a red-bearded dwarf engineer with a hammer and workers cheering',
+  end_trade: 'a rich merchant caravan of loaded wagons arriving at a bustling harbor city gate, a small halfling woman merchant with curly auburn hair in a mustard yellow vest holding a ledger in front',
+  end_show: 'a grand night concert on a city square stage lit by hundreds of lanterns, a bard woman with long black curly hair in a dark crimson dress playing a lute before a cheering crowd',
+  end_build: 'a newly built great stone city wall and towers with wooden scaffolding, a red-bearded dwarf engineer with goggles on his cap and a hammer, workers cheering',
   end_civil: 'townspeople in a small town square gratefully greeting a band of travelling mercenaries delivering crates and letters, warm morning light',
   end_bankrupt: 'an abandoned mercenary camp in the rain at dusk, a torn blue banner lying in the mud, a lone young knight walking away with head down',
 };

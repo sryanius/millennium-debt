@@ -16,17 +16,17 @@ const RAW = path.join(ROOT, 'mercenary/tools/.cache/sites-paint'); const PUB = p
 fs.mkdirSync(RAW, { recursive: true });
 const F = 144;
 const BG = { m: 'pure magenta', g: 'pure bright green' };
-const STYLE = (what, bg) => `Hand-painted 2D game world-map building icon for a modern fantasy strategy RPG: ${what}. A single small miniature building seen from a three-quarter view from above, compact and chunky, crisp clean silhouette, painterly rendering with soft cel shading, warm sunlight, rich muted medieval colours. Plain flat solid ${BG[bg]} background, the single object centered with empty margin around, no ground plane, no cast shadow, no text, no frame`;
+const STYLE = (what, bg) => `Dark gritty medieval fantasy world-map building miniature for a strategy RPG: ${what}. A single small building model seen from a three-quarter view from above, compact, crisp clean silhouette, semi-realistic detailed painterly rendering, weathered stone and old timber, muted desaturated earthy colours, soft overcast light. Plain flat solid ${BG[bg]} background, the single object centered with empty margin around, no ground plane, no cast shadow, no text, no frame`;
 /** [키, 설명, 칸 안 크기(px), 배경] */
 const SITES = [
-  ['castleL', 'a grand royal castle city with tall white walls, many blue-roofed towers and a big keep', 140],
-  ['castleM', 'a stone castle with four round towers with red cone roofs and a gatehouse', 128],
-  ['castleS', 'a small stone keep with two towers with red roofs and a wooden gate', 116],
+  ['castleL', 'a grand walled royal castle city with weathered grey stone walls, many dark slate-roofed towers and a big keep', 140],
+  ['castleM', 'a grey stone castle with four round towers with dark slate cone roofs and a gatehouse', 128],
+  ['castleS', 'a small grey stone keep with two towers with dark red tile roofs and a wooden gate', 116],
   ['gate', 'a fortified stone mountain gate: a thick wall with an arched gateway and two squat guard towers', 112],
   ['port', 'a small harbor: a wooden dock with a crane, a warehouse and a moored sailing ship', 116],
   ['mine', 'a mine entrance in a rocky mound with wooden support beams, a minecart on rails and a pile of ore', 108],
-  ['shrine', 'a white marble shrine with a golden dome and small columns', 108],
-  ['trade', 'a trading post: a striped orange market tent with crates, barrels and a wagon', 108],
+  ['shrine', 'an old pale stone shrine with a tarnished bronze dome and small columns', 108],
+  ['trade', 'a trading post: a weathered brown canvas market tent with crates, barrels and a wagon', 108],
   ['rift', 'a jagged crack in dark rock with glowing violet crystals and purple light', 108, 'g'],
 ];
 const args = process.argv.slice(2); const seed = Number(process.env.SEED ?? 7);

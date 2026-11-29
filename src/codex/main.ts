@@ -2,6 +2,7 @@
  * 도감 쪽(codex.html): 게임 자료(src/core·src/data)를 그대로 읽어 그린다. 자료가 늘면 도감도 저절로 늘어난다.
  * 짜임은 길드 연대기 도감(town/src/codex)과 같다: 탭·검색·펼치는 카드·화면 밝기.
  */
+import '../fonts.css'; // 게임과 같은 글꼴(Pretendard)
 import './codex.css';
 import { BALANCE } from '../core/balance';
 import { makeBandits, makeEscort, makeGarrison, makeRebels, type EnemyDef } from '../core/battle';
@@ -296,8 +297,9 @@ $('back').addEventListener('click', e => { if (window.opener && !window.opener.c
 // ───────── 화면 밝기 ─────────
 const THEME_KEY = 'md.codex.theme'; const THEMES = ['auto', 'light', 'dark'] as const; const THEME_NAME = { auto: '자동', light: '밝게', dark: '어둡게' } as const;
 type Theme = typeof THEMES[number]; const themeBtn = $<HTMLButtonElement>('theme');
-function setTheme(t: Theme) { if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; themeBtn.textContent = `화면: ${THEME_NAME[t]}`; try { if (t === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch { /* 막힌 창 */ } }
-let theme: Theme = 'auto'; try { const v = localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark') theme = v; } catch { /* 위와 같음 */ }
+function setTheme(t: Theme) { if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; themeBtn.textContent = `화면: ${THEME_NAME[t]}`; try { localStorage.setItem(THEME_KEY, t); } catch { /* 막힌 창 */ } }
+// 게임이 어두운 갈색·금색이라 도감도 어두운 화면이 기본(2026-11-29). 단추로 밝게·자동을 고르면 그대로 기억한다
+let theme: Theme = 'dark'; try { const v = localStorage.getItem(THEME_KEY); if (v === 'light' || v === 'dark' || v === 'auto') theme = v; } catch { /* 위와 같음 */ }
 setTheme(theme); themeBtn.addEventListener('click', () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]; setTheme(theme); });
 void ICON;
 applyHash();
